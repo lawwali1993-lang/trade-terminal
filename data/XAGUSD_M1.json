@@ -1,10 +1,10 @@
 {
   "symbol": "XAGUSD",
   "description": "Silver Spot / U.S. Dollar",
-  "count": 679539,
+  "count": 682136,
   "from": "2025-01-01T23:00:00.000Z",
   "to": "2026-12-04T16:59:00.000Z",
-  "gzBytes": 3536595,
-  "verifiedDays": 600,
-  "updated": "2026-12-04T17:53:25.931Z"
+  "gzBytes": 3549996,
+  "verifiedDays": 602,
+  "updated": "2026-12-04T20:39:24.228Z"
 }
