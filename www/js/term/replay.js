@@ -29,6 +29,11 @@ class SymbolFeed {
     const R = 600;
     this.ring = { n: R, t: new Float64Array(R), b: new Float64Array(R), a: new Float64Array(R), head: 0, count: 0 };
     this.day = -1;
+    // typical minute volume of this symbol: tick density does not depend on the data source's volume units
+    const V = base.v, step = Math.max(1, Math.floor(base.n / 4000)), smp = [];
+    for (let i = 0; i < base.n; i += step) smp.push(V[i]);
+    smp.sort((a, b) => a - b);
+    this.vRef = Math.max(1e-9, smp.length ? smp[smp.length >> 1] : 1);
   }
   setSpec(spec) { this.spec = spec; this.q.spec = spec; }
   /** index of the last bar starting at or before ms (-1 if none) */
@@ -59,7 +64,8 @@ class SymbolFeed {
     if (fast) n = A.length;
     else {
       const range = Math.round((h - l) * f);
-      n = Math.max(A.length, Math.min(this.m.maxTicks, Math.max(4, Math.round(Math.min(B.v[i], range * 1.5 + 4)))));
+      const byVol = 2 + 18 * B.v[i] / this.vRef;
+      n = Math.max(A.length, Math.min(this.m.maxTicks, Math.max(4, Math.round(Math.min(byVol, range * 1.5 + 4)))));
     }
     const px = new Float64Array(n), tm = new Float64Array(n);
     if (A.length === 1) { px.fill(Math.round(o * f) / f); }

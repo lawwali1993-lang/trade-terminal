@@ -3,7 +3,7 @@
 import { h, $, toast, closeTopSheet } from './ui/dom.js';
 import { ic } from './ui/icons.js';
 import { kv, files as fileStore } from './core/store.js';
-import { listSymbols, loadSymbol } from './core/data.js';
+import { listSymbols, loadSymbol, evict } from './core/data.js';
 import { SeriesSet } from './engine/series.js';
 import { makeBase, DEFAULT_ACCOUNT } from './engine/tester.js';
 import { compileFile, indicatorLibrary, suggestName, detectKind } from './core/compile.js';
@@ -264,6 +264,7 @@ class App {
     const rec = await loadSymbol(name, onProgress);
     const base = makeBase(rec.bars, this.offsetFor(rec));
     this.bases.set(name, base);
+    evict(name); // ms times and raw volumes are not needed by the terminal (saves memory with many symbols)
     return base;
   }
   /** make sure the symbol is streaming in the replay market */
@@ -378,6 +379,7 @@ class App {
     const c = this.T.chart;
     if (sym) c.symbol = sym;
     if (tf) c.tf = tf;
+    this.tabs.c.renderTf();
     this.go('c');
     this.tabs.c.reload();
   }

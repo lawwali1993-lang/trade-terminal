@@ -63,6 +63,8 @@ export async function loadSymbol(name, onProgress) {
   return rec;
 }
 export function cached(name) { return cache.get(name); }
+/** forget the decoded copy (the replay market keeps its own compact base); the tester reloads it on demand */
+export function evict(name) { cache.delete(name); }
 
 /** Parse MT5 "Bars" export (tab separated <DATE> <TIME> <OPEN> <HIGH> <LOW> <CLOSE> <TICKVOL> <VOL> <SPREAD>) or any OHLCV CSV. */
 export function parseMarketFile(text) {
