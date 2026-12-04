@@ -1,10 +1,10 @@
 {
   "symbol": "EURUSD",
   "description": "Euro / U.S. Dollar",
-  "count": 689542,
-  "from": "2025-01-02T00:00:00.000Z",
+  "count": 716949,
+  "from": "2025-01-01T22:00:00.000Z",
   "to": "2026-12-04T14:59:00.000Z",
-  "gzBytes": 3229513,
-  "verifiedDays": 577,
-  "updated": "2026-12-04T16:43:28.987Z"
+  "gzBytes": 3360739,
+  "verifiedDays": 601,
+  "updated": "2026-12-04T17:53:08.007Z"
 }

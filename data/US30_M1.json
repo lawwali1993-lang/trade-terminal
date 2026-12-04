@@ -1,0 +1,10 @@
+{
+  "symbol": "US30",
+  "description": "US Wall Street 30 Index (Dow Jones)",
+  "count": 623394,
+  "from": "2025-01-01T23:00:00.000Z",
+  "to": "2026-12-04T15:59:00.000Z",
+  "gzBytes": 4773073,
+  "verifiedDays": 572,
+  "updated": "2026-12-04T17:52:36.682Z"
+}
