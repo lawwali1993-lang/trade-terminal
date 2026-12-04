@@ -236,3 +236,46 @@ export class AboutPage extends Page {
       h('div', { class: 'card' }, h('h3', { html: ic('shield') + 'تنبيه' }), h('div', { class: 'note' }, 'هذا حساب تدريبي بأموال افتراضية على بيانات تاريخية. النتائج هنا لا تضمن نتائج التداول الحقيقي.')));
   }
 }
+
+// ------------------------------------------------------------------ backup / restore (account, replay time, settings, library)
+export class BackupPage extends Page {
+  constructor(app) { super(app, 'نسخة احتياطية'); }
+  render() {
+    const A = this.app, b = this.body;
+    b.innerHTML = '';
+    b.append(h('div', { class: 'callout gold' }, 'قبل تثبيت إصدار جديد من التطبيق احفظ نسخة احتياطية، ثم بعد التثبيت استعدها: يرجع حسابك التدريبي وصفقاتك وسجلك ووقت السوق وروبوتاتك ومؤشراتك كما كانت.'),
+      h('div', { class: 'card' }, h('h3', { html: ic('download') + 'حفظ نسخة' }),
+        h('div', { class: 'note', html: `الرصيد <bdi dir="ltr">${money(A.account.balance)} ${A.account.ccy}</bdi> · ${A.account.positions.length} صفقة مفتوحة · ${A.account.closedPositions().length} صفقة مغلقة · ${A.files.length} ملف في المكتبة` }),
+        h('button', { class: 'btn pri', style: { marginTop: '10px', width: '100%' }, onclick: () => this.save() }, h('span', { html: ic('download') }), 'حفظ في مجلد التنزيلات')),
+      h('div', { class: 'card' }, h('h3', { html: ic('upload') + 'استعادة نسخة' }),
+        h('div', { class: 'note' }, 'اختر ملف النسخة الاحتياطية (TradeTerminal-backup-....json) من مجلد Download/TradeTerminal. سيُستبدل الحساب الحالي.'),
+        h('button', { class: 'btn', style: { marginTop: '10px', width: '100%' }, onclick: () => this.restore() }, h('span', { html: ic('upload') }), 'استعادة من ملف')));
+  }
+  save() {
+    const A = this.app;
+    A.saveSession();
+    const data = { kind: 'trade-terminal-backup', v: 1, at: Date.now(), session: A.session, state: A.state, files: A.files.map((f) => ({ name: f.name, source: f.source, kind: f.kind })) };
+    const d = new Date();
+    const p = (x) => String(x).padStart(2, '0');
+    download(`TradeTerminal-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`, JSON.stringify(data), 'application/json');
+  }
+  async restore() {
+    const A = this.app;
+    const file = await pickFile('.json,application/json,*/*');
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await readText(file)); } catch (e) { toast('الملف غير صالح'); return; }
+    if (!data || data.kind !== 'trade-terminal-backup' || !data.session) { toast('هذا ليس ملف نسخة احتياطية لمحطة التداول'); return; }
+    const acc = data.session.account || {};
+    if (!(await confirmBox(`استعادة النسخة؟ الرصيد ${money(acc.balance)} · ${(acc.positions || []).length} صفقة مفتوحة · ${(data.files || []).length} ملف. سيُستبدل الحساب الحالي.`, 'استعادة', true))) return;
+    const { kv } = await import('../../core/store.js');
+    A.market.playing = false;
+    await kv.set('term.session', data.session);
+    if (data.state) await kv.set('state', data.state);
+    for (const f of data.files || []) if (!A.files.some((x) => x.name === f.name && x.source === f.source)) await A.createFile(f.name, f.source, f.kind);
+    A.saveSession = () => {}; A.saveState = () => {}; A.saveSoon = () => {};
+    clearTimeout(A._st); clearTimeout(A._ss);
+    toast('تمت الاستعادة — إعادة التشغيل...', 2000);
+    setTimeout(() => location.reload(), 700);
+  }
+}

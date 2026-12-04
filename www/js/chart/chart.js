@@ -382,19 +382,32 @@ export class Chart {
   drawTrade(ctx, pane) {
     const lines = this.tradeLines(pane);
     ctx.font = '11px -apple-system, Roboto, sans-serif';
+    // all lines first, then the labels on top (so no line crosses a label)
     for (const L of lines) {
       const y = Math.round(L.y) + 0.5;
       ctx.strokeStyle = L.color; ctx.lineWidth = 1;
       dash(ctx, L.kind === 'pos' ? 'solid' : 'dashed');
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.W, y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const placed = [];
+    for (const L of lines) {
+      const y = Math.round(L.y) + 0.5;
       const txt = L.text;
       const w = ctx.measureText(txt).width + 14;
-      const x = this.W * 0.18;
-      ctx.fillStyle = this.theme.bg; roundRect(ctx, x, y - 10, w, 20, 3); ctx.fill();
-      ctx.strokeStyle = L.color; ctx.lineWidth = 1; roundRect(ctx, x + 0.5, y - 9.5, w - 1, 19, 3); ctx.stroke();
+      // labels of nearby lines are laid side by side, then stacked when the row is full
+      let x = this.W * 0.06, yy = y;
+      for (let guard = 0; guard < 12; guard++) {
+        const hit = placed.find((b) => Math.abs(b.y - yy) < 21 && x < b.x + b.w + 4 && x + w + 4 > b.x);
+        if (!hit) break;
+        x = hit.x + hit.w + 6;
+        if (x + w > this.W - 4) { x = this.W * 0.06; yy += 22; }
+      }
+      placed.push({ x, y: yy, w });
+      ctx.fillStyle = this.theme.bg; roundRect(ctx, x, yy - 10, w, 20, 3); ctx.fill();
+      ctx.strokeStyle = L.color; ctx.lineWidth = 1; roundRect(ctx, x + 0.5, yy - 9.5, w - 1, 19, 3); ctx.stroke();
       ctx.fillStyle = L.kind === 'pos' && L.pnlColor ? L.pnlColor : L.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(txt, x + w / 2, y + 0.5);
-      L.box = [x, y - 12, w, 24];
+      ctx.fillText(txt, x + w / 2, yy + 0.5);
+      L.box = [x, yy - 12, w, 24];
     }
     if (this.drag && this.drag.type === 'trade') {
       const y = this.yOf(pane, this.drag.price);

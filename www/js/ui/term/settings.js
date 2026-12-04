@@ -3,7 +3,7 @@ import { h } from '../dom.js';
 import { ic } from '../icons.js';
 import { money, tstr } from '../../term/fmt.js';
 import { speedLabel } from './strip.js';
-import { AccountPage, ReplayPage, DataPage, JournalPage, SymbolsPage, AboutPage, CashPage } from './pages.js';
+import { AccountPage, ReplayPage, DataPage, JournalPage, SymbolsPage, AboutPage, CashPage, BackupPage } from './pages.js';
 
 export class SettingsView {
   constructor(app) {
@@ -38,6 +38,7 @@ export class SettingsView {
       item('data', 'البيانات التاريخية', 'حقن بيانات MT5 لأي رمز', () => A.openPage(new DataPage(A))),
       item('spec', 'مواصفات الرموز', 'السبريد، السواب، مستوى الإيقاف', () => A.openPage(new SymbolsPage(A))),
       item('journal', 'السجل (Journal)', `${A.journal.length} سطر`, () => A.openPage(new JournalPage(A))),
+      item('download', 'نسخة احتياطية', 'احفظ حسابك قبل تثبيت تحديث، واستعده بعده', () => A.openPage(new BackupPage(A))),
       h('div', { class: 'msec' }, 'عام'),
       swItem('theme', 'الوضع الداكن', null, T.theme === 'dark', (v) => { A.applyTheme(v ? 'dark' : 'light'); }),
       swItem('bell', 'أصوات التداول', null, T.sounds, (v) => { T.sounds = v; A.saveState(); }),

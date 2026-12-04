@@ -37,6 +37,7 @@ export class SetupPage extends Page {
       h('div', { class: 'card' }, h('div', { class: 'field' }, h('label', {}, 'سرعة التشغيل'), spd)),
       h('button', { class: 'btn pri big-btn', style: { marginTop: '14px' }, onclick: () => this.start() }, h('span', { html: ic('play') }), 'ابدأ التدريب'));
     if (!this.first) b.append(h('button', { class: 'btn block', style: { marginTop: '10px' }, onclick: () => A.closePage() }, 'إلغاء'));
+    else b.append(h('button', { class: 'btn block', style: { marginTop: '10px' }, onclick: async () => { const { BackupPage } = await import('./pages.js'); new BackupPage(A).restore(); } }, h('span', { html: ic('upload') }), 'لدي نسخة احتياطية — استعادة'));
   }
   start() {
     const A = this.app, M = A.market, v = this.v;

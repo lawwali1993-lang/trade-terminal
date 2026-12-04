@@ -128,7 +128,7 @@ class App {
     setTimeout(() => this.takeIncoming(), 300);
     if (!sess || !sess.account) setTimeout(() => this.openPage(new SetupPage(this, true)), 350);
     // background: remaining Market Watch symbols
-    (async () => { for (const s of this.watch) { try { await this.ensureFeed(s); } catch (e) { console.warn(s, e); } } })();
+    setTimeout(async () => { for (const s of this.watch) { try { await this.ensureFeed(s); await new Promise((r) => setTimeout(r, 300)); } catch (e) { console.warn(s, e); } } }, 1500);
     this._last = 0; this._lastUi = 0; this._lastSave = performance.now();
     requestAnimationFrame((t) => this.loop(t));
   }
