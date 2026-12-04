@@ -3,6 +3,7 @@ import { h, sheet, toast, menu, haptic } from '../dom.js';
 import { ic } from '../icons.js';
 import { priceHTML, hms, fp } from '../../term/fmt.js';
 import { SpecPage } from './pages.js';
+import { MT_SVG } from './mticons.js';
 
 export class QuotesView {
   constructor(app) {
@@ -12,8 +13,8 @@ export class QuotesView {
     this.el = h('section', { class: 'tv hidden', id: 'tv-q' });
     this.modeBtn = h('button', { class: 'ib', title: 'عرض مبسط / متقدم', html: ic('list'), onclick: () => this.toggleMode() });
     this.editBtn = h('button', { class: 'ib', title: 'تعديل القائمة', html: ic('edit2'), onclick: () => { this.editing = !this.editing; this.render(); } });
-    this.title = h('h1', {}, 'الأسعار');
-    this.el.append(h('header', { class: 'thead' }, this.title,
+    this.title = h('h1', {}, 'طلبات الأسعار');
+    this.el.append(h('header', { class: 'thead mthead' }, h('button', { class: 'ib', html: MT_SVG.menu, onclick: () => app.openDrawer() }), this.title,
       this.modeBtn,
       h('button', { class: 'ib', title: 'إضافة رمز', html: ic('plus'), onclick: () => this.addSymbol() }),
       this.editBtn));
@@ -21,14 +22,14 @@ export class QuotesView {
     this.el.append(this.body);
   }
   show() { this.render(); }
-  toggleMode() { const T = this.app.T; T.quoteMode = T.quoteMode === 'advanced' ? 'simple' : 'advanced'; this.app.saveState(); this.render(); }
+  toggleMode() { const T = this.app.T; T.quoteMode = T.quoteMode === 'simple' ? 'advanced' : 'simple'; this.app.saveState(); this.render(); }
   render() {
     const A = this.app;
     this.body.innerHTML = '';
     this.rows.clear();
     this.editBtn.classList.toggle('on', this.editing);
-    this.title.textContent = this.editing ? 'تعديل الأسعار' : 'الأسعار';
-    const adv = A.T.quoteMode === 'advanced';
+    this.title.textContent = this.editing ? 'تعديل الأسعار' : 'طلبات الأسعار';
+    const adv = A.T.quoteMode !== 'simple';
     A.watch.forEach((sym, idx) => {
       if (this.editing) {
         const spec = A.spec(sym);
@@ -40,13 +41,14 @@ export class QuotesView {
             h('button', { class: 'ib sm', html: ic('trash'), onclick: () => { if (A.removeFromWatch(sym)) this.render(); } }))));
         return;
       }
-      const sub = h('span');
+      const sub = h('span', { class: 'sub' });
+      const chg = h('span', { class: 'chg' });
       const bid = h('div', { class: 'px' }), ask = h('div', { class: 'px' });
       const lb = h('div', { class: 'lh' }), la = h('div', { class: 'lh' });
       const qb = h('div', { class: 'qp flat' }, bid, adv ? lb : null);
       const qa = h('div', { class: 'qp flat' }, ask, adv ? la : null);
-      const row = h('div', { class: 'qrow', onclick: () => this.rowMenu(sym) }, h('div', { class: 'qs' }, h('b', {}, sym), sub), qb, qa);
-      this.rows.set(sym, { row, sub, bid, ask, lb, la, qb, qa, last: '' });
+      const row = h('div', { class: 'qrow' + (adv ? ' adv' : ''), onclick: () => this.rowMenu(sym) }, h('div', { class: 'qs' }, adv ? chg : null, h('b', {}, sym), sub), qb, qa);
+      this.rows.set(sym, { row, sub, chg, bid, ask, lb, la, qb, qa, last: '' });
       this.body.append(row);
       this.update(sym, true);
     });
@@ -74,9 +76,11 @@ export class QuotesView {
     r.qb.className = cls; r.qa.className = cls;
     r.bid.innerHTML = priceHTML(q.bid, d); r.ask.innerHTML = priceHTML(q.ask, d);
     r.row.classList.toggle('closed', q.closed);
-    const chg = q.prevClose ? (q.bid - q.prevClose) / q.prevClose * 100 : 0;
-    const adv = A.T.quoteMode === 'advanced';
-    r.sub.innerHTML = q.bid > 0 ? `${q.closed ? (q.ended ? 'نهاية البيانات' : 'السوق مغلق') : hms(q.time)}&nbsp;&nbsp;${q.spreadPts}${adv ? `<span class="chg ${chg >= 0 ? 'up' : 'dn'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span>` : ''}` : 'لا توجد بيانات في هذا التاريخ';
+    const chgP = q.prevClose ? (q.bid - q.prevClose) / q.prevClose * 100 : 0;
+    const chgPts = q.prevClose ? Math.round((q.bid - q.prevClose) / f.spec.point) : 0;
+    const adv = A.T.quoteMode !== 'simple';
+    if (adv) { r.chg.textContent = q.bid > 0 ? `${chgPts >= 0 ? '+' : ''}${chgPts}  ${chgP >= 0 ? '+' : ''}${chgP.toFixed(2)}%` : ''; r.chg.className = 'chg ' + (chgPts >= 0 ? 'up' : 'dn'); }
+    r.sub.innerHTML = q.bid > 0 ? `${q.closed ? (q.ended ? 'نهاية البيانات' : 'السوق مغلق') : hms(q.time)}&nbsp;&nbsp;⇔ ${q.spreadPts}` : 'لا توجد بيانات في هذا التاريخ';
     if (adv) { r.lb.textContent = 'L: ' + fp(q.dayLow, d); r.la.textContent = 'H: ' + fp(q.dayHigh, d); }
   }
   frame(dirty, ts) {

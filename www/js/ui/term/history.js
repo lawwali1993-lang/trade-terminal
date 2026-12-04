@@ -1,6 +1,7 @@
 // History tab: closed positions, orders and deals with period filter and summary (MT5 style)
 import { h, sheet, menu } from '../dom.js';
 import { ic } from '../icons.js';
+import { MT_SVG } from './mticons.js';
 import { DT, DE, OS, RS } from '../../term/account.js';
 import { money, vol, fp, tstr, TYPE_EN, typeCls, plClass, p2 } from '../../term/fmt.js';
 
@@ -18,7 +19,7 @@ export class HistoryView {
     this.open = new Set();
     this.el = h('section', { class: 'tv hidden', id: 'tv-h' });
     this.symBtn = h('button', { class: 'ib', title: 'الرمز', html: ic('filter'), onclick: () => this.pickSymbol() });
-    this.el.append(h('header', { class: 'thead' }, h('h1', {}, 'السجل'), h('span', { class: 'demo-tag' }, 'تدريبي'), this.symBtn,
+    this.el.append(h('header', { class: 'thead mthead' }, h('button', { class: 'ib', html: MT_SVG.menu, onclick: () => this.app.openDrawer() }), h('h1', {}, 'السجل'), h('span', { class: 'demo-tag' }, 'تدريبي'), this.symBtn,
       h('button', { class: 'ib', title: 'الفترة', html: ic('calendar'), onclick: () => this.pickCustom() })));
     this.seg = h('div', { class: 'seg' });
     this.chips = h('div', { class: 'pchips' });

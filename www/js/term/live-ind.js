@@ -99,3 +99,47 @@ export class LiveCustom {
     return true;
   }
 }
+
+/**
+ * MT5 "Apply to: First / Previous indicator's data": a built-in indicator calculated on the main line of another
+ * indicator in the same window (e.g. MA(6) on RSI(14)). parent: LiveBuiltin (or LiveDerived) already updated.
+ */
+export class LiveDerived {
+  constructor(def, params, s, parent) {
+    this.parent = parent;
+    this.s = s;
+    this.src = parent.res.out.plots[0] ? parent.res.out.plots[0].values : null;
+    if (!this.src) throw new Error('المؤشر الأصل ليس له خط بيانات');
+    this.buf = new Float64Array(s.n).fill(NaN);
+    const proxy = Object.create(s);
+    proxy.o = this.buf; proxy.h = this.buf; proxy.l = this.buf; proxy.c = this.buf;
+    // price parameter -> close of the proxy (= the parent's data)
+    const p = def.params.map((d, i) => (d[3] === 'price' ? 1 : params[i] ?? d[2]));
+    this.child = new LiveBuiltin(def, p, proxy);
+    this.res = this.child.res;
+    this.title = this.child.title;
+    this.window = this.child.window;
+    this.warm = Math.max(1, +(def.params.find((d) => d[3] === 'int') ? p[def.params.findIndex((d) => d[3] === 'int')] : 1) || 1);
+    this.copied = 0;
+    this.fv = -1;
+    this.masked = false;
+  }
+  update() {
+    const cur = this.s.cur;
+    if (cur < 0) return;
+    const src = this.src, buf = this.buf;
+    if (this.fv < 0) { for (let i = 0; i <= cur; i++) if (src[i] === src[i]) { this.fv = i; break; } }
+    if (this.fv < 0) return;
+    for (let i = Math.min(this.copied, cur); i <= cur; i++) {
+      const v = src[i];
+      buf[i] = v === v ? v : (i > 0 && buf[i - 1] === buf[i - 1] ? buf[i - 1] : src[this.fv]);
+    }
+    this.copied = cur;
+    this.child.update();
+    if (!this.masked) {
+      const end = Math.min(cur, this.fv + this.warm - 1);
+      for (const m of this.child.maps) for (let i = 0; i <= end; i++) m.out[i] = NaN;
+      this.masked = true;
+    }
+  }
+}

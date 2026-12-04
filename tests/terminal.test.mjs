@@ -20,7 +20,7 @@ function synth(n, t0, start, fn) {
 }
 const T0 = D('2025-03-03 10:00'); // Monday
 const gold = synth(600, T0, 2900, (i, p) => [p, p + 1.5, p - 1.0, p + 0.2]);
-const goldSpec = makeSpec('XAUUSD', {}, { spread: 20 });
+const goldSpec = makeSpec('XAUUSD', {}, { spread: 200 }); // 3 digits: 200 points = $0.20
 
 function setup(opts = {}, bases = { XAUUSD: [gold, goldSpec] }) {
   const log = [];
@@ -157,7 +157,7 @@ function setup(opts = {}, bases = { XAUUSD: [gold, goldSpec] }) {
   // real gold data: weekend gap is skipped, market closed flag, speed advance
   const { bars } = loadGold();
   const base = makeBase(bars, 0);
-  const spec = makeSpec('XAUUSD', {}, { spread: 20 });
+  const spec = makeSpec('XAUUSD', {}, { spread: 200 });
   const mk = new ReplayMarket({ focus: () => ['XAUUSD'] });
   mk.add('XAUUSD', base, spec);
   mk.seek(Date.parse('2025-03-07T21:50:00Z')); // Friday close
@@ -217,4 +217,29 @@ function setup(opts = {}, bases = { XAUUSD: [gold, goldSpec] }) {
   acc.updateFloating();
   check('US30 1 lot = $1 per index point', near(acc.positions[0].profit, Math.round((q.bid - q.ask) * 100) / 100, 0.011), acc.positions[0].profit);
   check('imported NAS100 maps to the Nasdaq spec', makeSpec('NAS100').contract === 1 && makeSpec('NAS100').maxLev === 400 && makeSpec('US30m').digits === 2);
+}
+
+{
+  // indicator on indicator: MA(6) applied to RSI(14) data equals a hand-computed SMA of the RSI values
+  const { LiveBuiltin, LiveDerived } = await import('../www/js/term/live-ind.js');
+  const { BUILTINS } = await import('../www/js/core/chart-ind.js');
+  const { bars } = loadGold();
+  const base = makeBase(bars, 0);
+  const mk = new ReplayMarket({ focus: () => ['XAUUSD'] });
+  mk.add('XAUUSD', base, makeSpec('XAUUSD'));
+  mk.seek(Date.parse('2025-06-02T08:00:00Z'));
+  const s = mk.feed('XAUUSD').series.get(15);
+  const RSI = BUILTINS.find((d) => d.kind === 'RSI'), MA = BUILTINS.find((d) => d.kind === 'MA');
+  const rsi = new LiveBuiltin(RSI, [14, 1], s); rsi.update();
+  const ma = new LiveDerived(MA, [6, 0, 0, 1], s, rsi); ma.update();
+  const r = rsi.res.out.plots[0].values, m = ma.res.out.plots[0].values;
+  let bad = 0;
+  for (let i = s.cur - 300; i < s.cur; i++) { let sum = 0; for (let k = 0; k < 6; k++) sum += r[i - k]; if (!(Math.abs(sum / 6 - m[i]) < 1e-9)) bad++; }
+  check('MA(6) on RSI(14) = SMA of the RSI line', bad === 0, bad);
+  check('derived indicator has no values before its parent starts', Number.isNaN(m[0]) && Number.isNaN(m[5]));
+  // live: keeps following the forming bar
+  mk.playing = true; mk.speed = 600;
+  for (let k = 0; k < 30; k++) { mk.advance(100); s.sync ? 0 : 0; mk.feed('XAUUSD').series.get(15); rsi.update(); ma.update(); }
+  const i = s.cur; let sum = 0; for (let k = 0; k < 6; k++) sum += r[i - k];
+  check('MA on RSI updates on the forming bar', Math.abs(sum / 6 - m[i]) < 1e-9, [sum / 6, m[i]]);
 }

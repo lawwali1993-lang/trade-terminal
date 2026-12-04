@@ -1,6 +1,7 @@
 // Trade tab: account state, open positions and pending orders (MT5 style)
 import { h, toast, menu, confirmBox, haptic } from '../dom.js';
 import { ic } from '../icons.js';
+import { MT_SVG } from './mticons.js';
 import { ACT, RC_AR } from '../../term/account.js';
 import { money, vol, fp, tstr, TYPE_EN, typeCls, plClass } from '../../term/fmt.js';
 import { CashPage } from './pages.js';
@@ -11,7 +12,7 @@ export class TradeView {
     this.open = new Set();
     this.sort = 'time';
     this.el = h('section', { class: 'tv hidden', id: 'tv-t' });
-    this.el.append(h('header', { class: 'thead' }, h('h1', {}, 'التداول'), h('span', { class: 'demo-tag' }, 'تدريبي'),
+    this.el.append(h('header', { class: 'thead mthead' }, h('button', { class: 'ib', html: MT_SVG.menu, onclick: () => this.app.openDrawer() }), h('h1', {}, 'التداول'), h('span', { class: 'demo-tag' }, 'تدريبي'),
       h('button', { class: 'ib', title: 'ترتيب', html: ic('sort'), onclick: () => this.pickSort() }),
       h('button', { class: 'ib', title: 'عمليات جماعية', html: ic('dots'), onclick: () => this.bulk() }),
       h('button', { class: 'ib', title: 'أمر جديد', html: ic('plus'), onclick: () => this.app.openOrder({ symbol: this.app.T.chart.symbol }) })));

@@ -50,6 +50,8 @@ export class SetupPage extends Page {
     M.playing = false;
     A.account = A.newAccount({ deposit: v.deposit, currency: v.currency, leverage: v.leverage, hedging: v.hedging }, ms);
     A.journal.length = 0;
+    A.messages = [];
+    A.addMessage('مرحباً بك في محطة التداول', `حساب تدريبي #${A.account.opts.login}: ${v.deposit} ${v.currency}، رافعة 1:${v.leverage}. السوق يبدأ من ${new Date(ms).toISOString().slice(0, 10)} — اضغط ▶ للتشغيل. اضغط مطولاً على الرسم لوضع أمر معلق عند السعر.`, 'info');
     A.log(`training account #${A.account.opts.login} created: ${v.deposit} ${v.currency}, leverage 1:${v.leverage}, ${v.hedging ? 'hedging' : 'netting'}`, 'info');
     M.speed = v.speed;
     M.seek(ms);

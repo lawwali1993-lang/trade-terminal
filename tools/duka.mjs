@@ -4,7 +4,7 @@ const require = createRequire(import.meta.url);
 const LZMA = require('lzma');
 
 export const SPECS = {
-  XAUUSD: { scale: 1000, description: 'Gold Spot / U.S. Dollar', type: 'commodity', digits: 2, point: 0.01, contractSize: 100, baseCurrency: 'XAU', quoteCurrency: 'USD', defaultSpread: 30 },
+  XAUUSD: { scale: 1000, description: 'Gold Spot / U.S. Dollar', type: 'commodity', digits: 3, point: 0.001, contractSize: 100, baseCurrency: 'XAU', quoteCurrency: 'USD', defaultSpread: 200 },
   XAGUSD: { scale: 1000, description: 'Silver Spot / U.S. Dollar', type: 'commodity', digits: 3, point: 0.001, contractSize: 5000, baseCurrency: 'XAG', quoteCurrency: 'USD', defaultSpread: 30 },
   EURUSD: { scale: 100000, description: 'Euro / U.S. Dollar', type: 'forex', digits: 5, point: 0.00001, contractSize: 100000, baseCurrency: 'EUR', quoteCurrency: 'USD', defaultSpread: 10 },
   GBPUSD: { scale: 100000, description: 'British Pound / U.S. Dollar', type: 'forex', digits: 5, point: 0.00001, contractSize: 100000, baseCurrency: 'GBP', quoteCurrency: 'USD', defaultSpread: 12 },

@@ -2,8 +2,8 @@
 
 // calc: 'forex' (margin in base currency, profit in quote currency) | 'cfd' (margin = lots*contract*price/leverage)
 export const CATALOG = {
-  XAUUSD: { description: 'Gold Spot / U.S. Dollar', ar: 'الذهب مقابل الدولار', digits: 2, contract: 100, base: 'XAU', quote: 'USD', calc: 'cfd', spread: 20, group: 'Metals', volMax: 200 },
-  XAGUSD: { description: 'Silver Spot / U.S. Dollar', ar: 'الفضة مقابل الدولار', digits: 3, contract: 5000, base: 'XAG', quote: 'USD', calc: 'cfd', spread: 25, group: 'Metals', volMax: 100 },
+  XAUUSD: { description: 'Gold vs US Dollar', ar: 'الذهب مقابل الدولار', digits: 3, contract: 100, base: 'XAU', quote: 'USD', calc: 'cfd', spread: 200, group: 'Metals', volMax: 200 },
+  XAGUSD: { description: 'Silver vs US Dollar', ar: 'الفضة مقابل الدولار', digits: 3, contract: 5000, base: 'XAG', quote: 'USD', calc: 'cfd', spread: 25, group: 'Metals', volMax: 100 },
   EURUSD: { description: 'Euro vs US Dollar', ar: 'اليورو مقابل الدولار', digits: 5, contract: 100000, base: 'EUR', quote: 'USD', calc: 'forex', spread: 10, group: 'Forex', volMax: 200 },
   GBPUSD: { description: 'Great Britain Pound vs US Dollar', ar: 'الجنيه الإسترليني مقابل الدولار', digits: 5, contract: 100000, base: 'GBP', quote: 'USD', calc: 'forex', spread: 12, group: 'Forex', volMax: 200 },
   USDJPY: { description: 'US Dollar vs Japanese Yen', ar: 'الدولار مقابل الين الياباني', digits: 3, contract: 100000, base: 'USD', quote: 'JPY', calc: 'forex', spread: 12, group: 'Forex', volMax: 200 },

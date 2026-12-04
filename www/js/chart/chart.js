@@ -249,10 +249,10 @@ export class Chart {
     // grid
     const timeTicks = this.timeTicks();
     if (this.opts.grid) {
-      ctx.strokeStyle = th.grid; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.strokeStyle = th.grid; ctx.lineWidth = 1; if (this.opts.gridDash) ctx.setLineDash([3, 3]); ctx.beginPath();
       for (const tk of timeTicks) { const x = Math.round(tk.x) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, this.H); }
       for (const p of this.panes) for (const v of this.priceTicks(p)) { const y = Math.round(this.yOf(p, v)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(this.W, y); }
-      ctx.stroke();
+      ctx.stroke(); ctx.setLineDash([]);
     }
     const info = this.drawInfo();
     for (const pane of this.panes) {
@@ -468,8 +468,10 @@ export class Chart {
       tags.sort((a, b2) => (a.main ? 1 : 0) - (b2.main ? 1 : 0));
       for (const tg of tags) {
         if (!isNum(tg.y) || tg.y < p.top - 8 || tg.y > p.top + p.h + 8) continue;
-        ctx.fillStyle = tg.color; roundRect(ctx, x0 + 1, tg.y - 9, this.axisW - 2, 18, 2); ctx.fill();
+        const two = tg.main && this.countdown;
+        ctx.fillStyle = tg.color; roundRect(ctx, x0 + 1, tg.y - 9, this.axisW - 2, two ? 34 : 18, 2); ctx.fill();
         ctx.fillStyle = contrastText(tg.color.startsWith('#') && tg.color.length === 7 ? tg.color + 'ff' : tg.color); ctx.fillText(tg.text, x0 + 6, tg.y + 0.5);
+        if (two) ctx.fillText(this.countdown, x0 + 6, tg.y + 16.5);
       }
       ctx.restore();
       if (!p.auto) { ctx.fillStyle = '#2962ff'; ctx.font = '9px sans-serif'; ctx.fillText('M', x0 + this.axisW - 12, p.top + 10); ctx.font = '11px -apple-system, Roboto, sans-serif'; }
@@ -478,7 +480,7 @@ export class Chart {
   timeTicks() {
     if (!this.n) return [];
     const tz = this.opts.tzMin * 60000;
-    const minPx = 80;
+    const minPx = this.opts.mt5Time ? 118 : 80;
     const barsPerLabel = Math.max(1, Math.ceil(minPx / this.spacing));
     const span = barsPerLabel * this.tfMs;
     const UNITS = [60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 10800e3, 14400e3, 21600e3, 43200e3, 864e5, 1728e5, 6048e5, 'M1', 'M3', 'M6', 'Y'];
@@ -502,6 +504,12 @@ export class Chart {
         if (x - lastX >= minPx * 0.7) {
           const d = new Date(T[i] + tz), pd = i > 0 ? new Date(T[i - 1] + tz) : null;
           let txt, bold = false;
+          if (this.opts.mt5Time) {
+            txt = this.tfMs < 864e5 ? fmtTime(T[i], this.opts.tzMin, 'day') + ' ' + fmtTime(T[i], this.opts.tzMin, 'hm') : fmtTime(T[i], this.opts.tzMin, 'day') + ' ' + d.getUTCFullYear();
+            out.push({ x, text: txt, bold: false });
+            lastX = x; prev = k;
+            continue;
+          }
           if (pd && d.getUTCFullYear() !== pd.getUTCFullYear()) { txt = String(d.getUTCFullYear()); bold = true; }
           else if (pd && d.getUTCMonth() !== pd.getUTCMonth() && (typeof unit !== 'number' || unit >= 864e5)) { txt = fmtTime(T[i], this.opts.tzMin, 'month'); bold = true; }
           else if (typeof unit !== 'number' || unit >= 864e5 || (pd && d.getUTCDate() !== pd.getUTCDate())) { txt = String(d.getUTCDate()); bold = typeof unit === 'number' && unit < 864e5; }
@@ -772,8 +780,14 @@ export class Chart {
     this.drag = { type: 'pan', x0: x, y0: y, end0: this.endIdx, min0: pane.vmin, max0: pane.vmax, pane };
     if (e.pointerType !== 'mouse') {
       this.lpTimer = setTimeout(() => {
-        if (this.downAt && !this.downAt.moved) { this.crossLocked = true; this.drag = { type: 'cross' }; this.setCross(x, y); if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) { /* */ } }
-      }, 380);
+        if (!this.downAt || this.downAt.moved) return;
+        if (this.cb.onLongPress && !this.crossLocked) {
+          this.drag = { type: 'none' };
+          this.cb.onLongPress({ x, y, price: this.priceOf(pane, y), pane: pane.id, i: this.barAt(x) });
+          return;
+        }
+        this.crossLocked = true; this.drag = { type: 'cross' }; this.setCross(x, y); if (navigator.vibrate) try { navigator.vibrate(10); } catch (er) { /* */ }
+      }, 420);
     }
   }
 

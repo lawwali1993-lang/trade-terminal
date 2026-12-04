@@ -213,3 +213,97 @@ html[data-theme=light] .switch span::after { background: #fff; box-shadow: 0 1px
 html[data-theme=light] input, html[data-theme=light] select, html[data-theme=light] textarea { background: var(--bg1); }
 html[data-theme=light] #splash { background: radial-gradient(80% 60% at 50% 40%, #eaf1ff 0%, #ffffff 72%); }
 html[data-theme=light] .hero { background: radial-gradient(120% 140% at 100% 0%, rgba(var(--acc-rgb),.12), transparent 55%), var(--bg1); }
+
+/* ================================================= MT5 Android fidelity */
+.mthead { padding-inline-start: 2px; }
+.mthead .ib svg { width: 24px; height: 24px; }
+/* chart toolbar */
+.mtbar { display: flex; align-items: center; gap: 2px; padding: calc(2px + var(--safe-t)) 4px 2px; min-height: 50px; background: var(--bg); border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.mtbar .ib { width: 44px; height: 44px; border-radius: 10px; color: var(--fg); }
+.mtbar .ib svg { width: 26px; height: 26px; }
+.mtbar .ib.color svg { width: 30px; height: 30px; }
+.mtbar .ib.on { color: var(--gold); background: rgba(var(--acc-rgb), .12); }
+.mt-tf { height: 40px; min-width: 50px; padding: 0 8px; font-size: 17px; font-weight: 600; color: var(--fg); border-radius: 10px; }
+.mt-tf:active { background: var(--bg3); }
+/* one-click panel: SELL | lot | BUY across the whole width */
+.ocbar { display: flex; height: 58px; flex-shrink: 0; direction: ltr; border-bottom: 1px solid var(--line); background: var(--bg); }
+.ocbar.hidden { display: none; }
+.ocbar .oc { flex: 1.15; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 10px; color: #fff; background: #2f6fe8; line-height: 1.05; min-width: 0; }
+.ocbar .oc.d { background: #e5283b; }
+.ocbar .oc .px { color: #fff; }
+.ocbar .oc:last-child { align-items: flex-end; }
+.ocbar .oc small { font-size: 11px; font-weight: 600; opacity: .95; letter-spacing: .3px; }
+.ocbar .oc b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 2px; }
+.ocbar .oc b .bg { font-size: 26px; font-weight: 600; }
+.ocbar .oc b sup { font-size: 14px; vertical-align: 12px; }
+.ocbar .oc:active { filter: brightness(1.12); }
+.oclot { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--bg); min-width: 0; }
+.oclot .lotb { width: 38px; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--fg); }
+.oclot .lotb svg { width: 22px; height: 22px; }
+.oclot input { width: 64px; border: 0; background: transparent; text-align: center; font-size: 19px; font-weight: 500; color: var(--fg); padding: 0; height: 40px; }
+.oclot input:focus { background: var(--bg3); }
+/* chart: symbol label like MT5 instead of the OHLC line */
+.mtchart .legend-main { display: none; }
+.mtchart .cbox { background: var(--bg); }
+.symov { position: absolute; top: 4px; left: 8px; z-index: 6; direction: ltr; line-height: 1.25; cursor: pointer; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.symov b { color: #1f5fd6; font-size: 15px; font-weight: 600; }
+html[data-theme=dark] .symov b { color: #5c9bff; }
+.symov .car { color: #1f5fd6; font-size: 11px; margin: 0 4px 0 3px; }
+.symov .tf { font-size: 15px; color: var(--fg); }
+.symov .desc { font-size: 14px; color: var(--fg); }
+.mtchart .legend-pane[data-pane=main] { margin-top: 44px; }
+.mtchart .legend-ind .lg-name { font-weight: 500; }
+/* replay control: small floating pill (MT5 has none, so it stays out of the way) */
+#replay { position: fixed; left: 8px; bottom: calc(var(--tab-h) + var(--safe-b) + 10px); z-index: 20; height: 38px; padding: 0 4px; gap: 2px; border-radius: 19px; background: rgba(var(--bg2-rgb), .94); border: 1px solid var(--line2); box-shadow: 0 3px 14px rgba(0,0,0,.18); max-width: calc(100% - 16px); }
+#replay.hidden { display: none; }
+#replay .rb { height: 30px; min-width: 30px; padding: 0 6px; border-radius: 15px; font-size: 12px; }
+#replay .rb.play { min-width: 34px; }
+#replay .rb svg { width: 17px; height: 17px; }
+#replay .clock { flex: none; font-size: 11.5px; padding: 0 4px; }
+#replay .clock small { display: none; }
+#replay .rb:last-child { display: none; }
+.tbody { padding-bottom: 54px; }
+/* tab bar labels and the Trade profit pill */
+#tabbar button em { font-style: normal; font-size: 11px; white-space: nowrap; }
+#tabbar button em.pill { padding: 1px 8px; border-radius: 10px; font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; background: var(--bg3); color: var(--fg); }
+#tabbar button em.pill.pos { color: var(--upc); } #tabbar button em.pill.neg { color: var(--dnc); }
+#tabbar button.dot span { position: relative; }
+#tabbar button.dot span::after { content: ''; position: absolute; top: -1px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+/* quotes: MT5 advanced row (change, symbol, time and spread; bid/ask with low/high) */
+.qrow.adv { min-height: 70px; }
+.qrow .qs .chg { display: block; margin: 0 0 1px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.qrow .qs .sub { display: block; }
+/* side menu */
+.drawer-wrap { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.drawer-back { position: absolute; inset: 0; background: rgba(0,0,0,.35); opacity: 0; transition: opacity .2s; }
+.drawer { position: absolute; top: 0; bottom: 0; right: 0; width: min(84vw, 340px); background: var(--bg); transform: translateX(100%); transition: transform .22s ease-out; overflow-y: auto; padding-top: var(--safe-t); box-shadow: -6px 0 24px rgba(0,0,0,.2); }
+.drawer-wrap.on { pointer-events: auto; }
+.drawer-wrap.on .drawer-back { opacity: 1; }
+.drawer-wrap.on .drawer { transform: none; }
+.dbody { padding-bottom: calc(20px + var(--safe-b)); }
+/* indicators screen */
+.iwin { display: flex; align-items: center; gap: 8px; padding: 12px 10px 8px 16px; font-size: 14px; font-weight: 700; color: var(--fg2); background: var(--bg1); border-bottom: 1px solid var(--line); }
+.iwin span { flex: 1; }
+.iwin .ib { color: var(--gold); }
+.irow { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--line); }
+.irow:active { background: var(--bg3); }
+.irow .t { flex: 1; min-width: 0; }
+.irow .t b { display: block; font-size: 15px; font-weight: 600; text-align: right; }
+.irow .t small { display: block; font-size: 12px; color: var(--fg3); text-align: right; }
+/* messages */
+.msg { display: flex; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.msg:active { background: var(--bg3); }
+.msg .mi { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(var(--acc-rgb), .12); color: var(--gold); flex-shrink: 0; }
+.msg .mi.ok { background: rgba(38,176,122,.13); color: var(--green); } .msg .mi.alert { background: rgba(255,77,94,.12); color: var(--red); }
+.msg .mi svg { width: 19px; height: 19px; }
+.msg .t { flex: 1; min-width: 0; }
+.msg .r1 { display: flex; gap: 8px; align-items: baseline; }
+.msg .r1 b { flex: 1; font-size: 14.5px; }
+.msg .tm { font-size: 11.5px; color: var(--fg3); }
+.msg .bd { font-size: 13px; color: var(--fg2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg.open .bd { white-space: normal; }
+/* MT5 legend: one compact line per window "RSI(14) 29.44 Stoch(75,5,5) 23.08 18.49 ..." */
+.mtchart .legend-pane { flex-direction: row; flex-wrap: wrap; gap: 0 9px; right: 6px; align-items: baseline; }
+.mtchart .legend-ind { background: transparent; border: 0; padding: 0 0 1px; border-radius: 0; font-size: 12.5px; gap: 3px; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.mtchart .legend-ind .lg-name { color: var(--fg); max-width: 190px; }
+.mtchart .legend-ind.open { background: rgba(var(--bg2-rgb), .96); border: 1px solid var(--line2); border-radius: 8px; padding: 2px 6px; }

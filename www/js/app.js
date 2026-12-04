@@ -21,6 +21,7 @@ import { TChartView } from './ui/term/chart.js';
 import { TradeView } from './ui/term/trade.js';
 import { HistoryView } from './ui/term/history.js';
 import { SettingsView } from './ui/term/settings.js';
+import { MessagesView } from './ui/term/messages.js';
 import { ReplayStrip } from './ui/term/strip.js';
 import { OrderPage } from './ui/term/order.js';
 import { SetupPage } from './ui/term/setup.js';
@@ -37,12 +38,12 @@ const DEFAULT_STATE = {
   drawings: {},
   // terminal
   term: {
-    tab: 'q', theme: 'light', quoteMode: 'simple', sounds: true, vibrate: true,
+    tab: 'q', theme: 'light', quoteMode: 'advanced', sounds: true, vibrate: true,
     chart: { symbol: 'XAUUSD', tf: 16385, type: 'candles', indicators: [], volumes: false, grid: true, askLine: true, separators: true, levels: true, history: true, oneClick: false, lot: 0.01, rail: false, crosshair: false },
     symSpecs: {}, lastVolume: {}, maxTicks: 40, skipGaps: true,
   },
 };
-const TABS = [['q', 'الأسعار', 'quotes'], ['c', 'الرسم البياني', 'candles2'], ['t', 'التداول', 'tradeup'], ['h', 'السجل', 'history'], ['s', 'الإعدادات', 'gear']];
+const TABS = [['q', 'طلبات الأسعار', 'quotes'], ['c', 'الرسم البياني', 'candles2'], ['t', 'التداول', 'tradeup'], ['h', 'السجل', 'history'], ['m', 'الرسائل', 'chat']];
 const LEGACY = { lib: 'المكتبة', test: 'مختبر الاستراتيجيات', res: 'نتائج الاختبار', chart: 'شارت الاختبار' };
 
 class App {
@@ -65,6 +66,7 @@ class App {
     this.loading = new Map();
     this.lastResult = await kv.get('lastResult', null);
     this.journal = [];
+    this.messages = [];
     this.pages = [];
     // reused Robot Lab views (opened as pages)
     this.views = { chart: new ChartView(this), lib: new LibraryView(this), test: new TesterView(this), res: new ResultsView(this) };
@@ -89,6 +91,7 @@ class App {
       this.market.speed = sess.speed || 60;
       this.account = Account.restore(sess.account, this.market, this.accHooks());
       this.journal = sess.journal || [];
+      this.messages = sess.messages || [];
       this.watch = (sess.watch || []).filter((s) => avail.includes(s));
       // symbols added by an app update appear in Market Watch automatically
       const known = sess.known || sess.watch || [];
@@ -108,7 +111,8 @@ class App {
     } catch (e) { console.error(e); toast('تعذر تحميل البيانات: ' + e.message, 5000); }
     if (!this.account) this.account = this.newAccount({}, this.market.clock);
     // views
-    this.tabs = { q: new QuotesView(this), c: new TChartView(this), t: new TradeView(this), h: new HistoryView(this), s: new SettingsView(this) };
+    this.tabs = { q: new QuotesView(this), c: new TChartView(this), t: new TradeView(this), h: new HistoryView(this), m: new MessagesView(this) };
+    this.menuView = new SettingsView(this);
     const vbox = $('#views');
     for (const v of Object.values(this.tabs)) vbox.append(v.el);
     this.strip = new ReplayStrip(this);
@@ -116,7 +120,9 @@ class App {
     const bar = $('#tabbar');
     this.tabBtns = {};
     for (const [k, label, icon] of TABS) {
-      const b = h('button', { onclick: () => this.go(k) }, h('span', { html: ic(icon) }), label);
+      const lab = h('em', {}, label);
+      const b = h('button', { onclick: () => this.go(k) }, h('span', { html: ic(icon) }), lab);
+      b.lab = lab; b.label0 = label;
       this.tabBtns[k] = b;
       bar.append(b);
     }
@@ -124,7 +130,7 @@ class App {
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.saveSession(); } });
     window.rlIncoming = () => this.takeIncoming();
-    this.go(this.T.tab || 'q');
+    this.go(this.T.tab && this.T.tab !== 's' ? this.T.tab : 'q');
     const sp = $('#splash');
     sp.classList.add('out');
     setTimeout(() => sp.remove(), 450);
@@ -157,6 +163,7 @@ class App {
       this._accDirty = false;
     }
     this.strip.frame(ts);
+    if (ts - (this._lastBadge || 0) > 500) { this._lastBadge = ts; this.updateTabBadges(); }
     requestAnimationFrame((t) => this.loop(t));
   }
   focusSymbols() {
@@ -184,8 +191,53 @@ class App {
     a.lastDay = Math.floor(clockMs / 86400000);
     return a;
   }
+  addMessage(title, body, kind = 'info') {
+    this.messages = this.messages || [];
+    this.messages.push({ id: Date.now() + Math.random(), t: Math.floor(this.market.clock / 1000), title, body, kind });
+    if (this.messages.length > 300) this.messages.splice(0, this.messages.length - 300);
+    if (this.tab !== 'm') this.unread = (this.unread || 0) + 1;
+  }
+  /** Trade tab shows the floating profit like MT5; Messages shows unread count */
+  updateTabBadges() {
+    const b = this.tabBtns && this.tabBtns.t;
+    if (!b || !this.account) return;
+    const A = this.account;
+    if (A.positions.length) {
+      const pl = A.floating;
+      const txt = money(pl);
+      if (b.lab.textContent !== txt) b.lab.textContent = txt;
+      b.lab.className = 'pill ' + (pl >= 0 ? 'pos' : 'neg');
+    } else if (b.lab.className) { b.lab.textContent = b.label0; b.lab.className = ''; }
+    const m = this.tabBtns.m;
+    if (m) m.classList.toggle('dot', !!this.unread);
+  }
+  openDrawer() {
+    if (this._drawer) return;
+    const back = h('div', { class: 'drawer-back', onclick: () => this.closeDrawer() });
+    const panel = h('aside', { class: 'drawer' });
+    this.menuView.render();
+    panel.append(this.menuView.body);
+    const wrap = h('div', { class: 'drawer-wrap' }, back, panel);
+    document.body.append(wrap);
+    requestAnimationFrame(() => wrap.classList.add('on'));
+    this._drawer = wrap;
+  }
+  closeDrawer() {
+    const w = this._drawer;
+    if (!w) return false;
+    this._drawer = null;
+    w.classList.remove('on');
+    setTimeout(() => w.remove(), 220);
+    return true;
+  }
   onAccEvent(kind, p) {
     this._accDirty = true;
+    if (kind === 'close' && p.reason >= RS.SL) {
+      const d = p.deal;
+      this.addMessage(p.reason === RS.SL ? 'وقف الخسارة' : p.reason === RS.TP ? 'جني الربح' : 'Stop Out', `#${p.position.ticket} ${p.position.type === 0 ? 'buy' : 'sell'} ${d.volume.toFixed(2)} ${d.symbol} at ${d.price} · ${money(d.profit)} ${this.ccy}`, p.reason === RS.TP ? 'ok' : 'alert');
+    } else if (kind === 'fill') this.addMessage('تفعيل أمر معلق', `#${p.ticket} ${p.symbol} ${p.volumeInitial.toFixed(2)} at ${p.priceOpen}`, 'ok');
+    else if (kind === 'margincall') this.addMessage('نداء الهامش', `مستوى الهامش ${p.level.toFixed(2)}%`, 'alert');
+    else if (kind === 'stopout') this.addMessage('Stop Out', `مستوى الهامش ${p.level.toFixed(2)}%`, 'alert');
     if (kind === 'close' && (p.reason === RS.SL || p.reason === RS.TP || p.reason === RS.SO)) {
       const d = p.deal;
       const what = p.reason === RS.SL ? 'وقف الخسارة' : p.reason === RS.TP ? 'جني الربح' : 'Stop Out';
@@ -236,7 +288,7 @@ class App {
   saveSoon() { clearTimeout(this._ss); this._ss = setTimeout(() => this.saveSession(), 800); }
   saveSession() {
     if (!this.account) return;
-    const s = { v: 1, clock: this.market.clock, speed: this.market.speed, watch: this.watch, known: (this._syms || []).map((x) => x.name), account: this.account.serialize(), journal: this.journal.slice(-1000), saved: Date.now() };
+    const s = { v: 1, clock: this.market.clock, speed: this.market.speed, watch: this.watch, known: (this._syms || []).map((x) => x.name), account: this.account.serialize(), journal: this.journal.slice(-1000), messages: (this.messages || []).slice(-300), saved: Date.now() };
     this.session = s;
     kv.set('term.session', s);
   }
@@ -330,6 +382,8 @@ class App {
   // ---------------------------------------------------------------- navigation
   go(tab) {
     if (LEGACY[tab] || tab === 'more') { this.openLegacy(tab === 'more' ? 'data' : tab); return; }
+    if (tab === 's') { this.openDrawer(); return; }
+    this.closeDrawer();
     if (!this.tabs[tab]) tab = 'q';
     while (this.pages.length) this.closePage(true);
     if (this.editor.isOpen()) this.editor.close();
@@ -338,6 +392,7 @@ class App {
     for (const [k, v] of Object.entries(this.tabs)) v.el.classList.toggle('hidden', k !== tab);
     for (const [k, b] of Object.entries(this.tabBtns)) b.classList.toggle('on', k === tab);
     this.tabs[tab].show();
+    this.strip.el.classList.toggle('hidden', tab === 'm');
     this.saveState();
   }
   openPage(p) {
@@ -369,6 +424,7 @@ class App {
   }
   back() {
     if (closeTopSheet()) return true;
+    if (this.closeDrawer()) return true;
     if (this.editor.isOpen()) { this.editor.close(); return true; }
     if (this.pages.length) { const top = this.pages[this.pages.length - 1]; if (top.back && top.back()) return true; this.closePage(); return true; }
     if (this.tab !== 'q') { this.go('q'); return true; }

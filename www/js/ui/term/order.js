@@ -76,7 +76,7 @@ export class OrderPage {
       if (pend) {
         const q = this.feed && this.feed.q;
         const init = () => { const r = ref(buy); const off = 100 * pt * ((this.type === OT.BUY_LIMIT || this.type === OT.SELL_STOP || this.type === OT.SELL_STOP_LIMIT) ? -1 : 1); return r + off; };
-        this.price = stepper({ value: q ? init() : 0, step, digits: d, onChange: () => this.updInfo(), init });
+        this.price = stepper({ value: this.opts.price && this.type === this.opts.type ? this.opts.price : q ? init() : 0, step, digits: d, onChange: () => this.updInfo(), init });
         this.body.append(h('div', { class: 'orow' }, h('label', {}, 'السعر'), this.price.el));
         if (this.type >= 6) {
           this.slimit = stepper({ value: 0, step, digits: d, placeholder: 'سعر Stop Limit', init: () => this.price.get() + (buy ? -50 : 50) * pt, onChange: () => this.updInfo() });

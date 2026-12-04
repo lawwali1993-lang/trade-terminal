@@ -1,72 +1,71 @@
-// Terminal chart: live replay candles, MT5 indicators, objects, trade levels (drag SL/TP), one-click trading
+// Terminal chart (MT5 Android layout): toolbar, one-click SELL/BUY panel, live replay candles, all MT5 indicators
+// (several per window, indicator on indicator), objects, trade levels (drag SL/TP), pending orders by long press.
 import { Chart } from '../../chart/chart.js';
 import { TOOLS } from '../../chart/drawings.js';
 import { h, sheet, toast, menu, haptic, confirmBox } from '../dom.js';
 import { ic } from '../icons.js';
-import { BUILTINS, MA_NAMES, PRICE_NAMES } from '../../core/chart-ind.js';
+import { BUILTINS } from '../../core/chart-ind.js';
 import { tradesOverlay, objectsOverlay } from '../../core/overlays.js';
 import { TF_MINUTES, tfShort } from '../../mql/constants.js';
 import { compileFile } from '../../core/compile.js';
-import { LiveBuiltin, LiveCustom } from '../../term/live-ind.js';
+import { LiveBuiltin, LiveCustom, LiveDerived } from '../../term/live-ind.js';
 import { ACT, OT, RC_AR } from '../../term/account.js';
-import { priceHTML, money, vol } from '../../term/fmt.js';
+import { priceHTML, money, vol, p2 } from '../../term/fmt.js';
+import { IndicatorsPage, indicatorSettings, isPriceInd } from './indicators.js';
+import { MT_SVG as SVG } from './mticons.js';
 
 export const TFS = [1, 5, 15, 30, 16385, 16388, 16408, 32769, 49153];
-const TOOL_ICONS = { trend: 'trend', ray: 'ray', extended: 'channel', arrow: 'trend', hline: 'hline', hray: 'hline', vline: 'vline', rect: 'rect', channel: 'channel', fib: 'fib', long: 'longpos', short: 'shortpos', measure: 'ruler', text: 'text' };
-const GROUPS = [
-  ['مؤشرات الاتجاه', ['MA', 'Bands', 'Envelopes', 'Ichimoku', 'SAR', 'DEMA', 'TEMA', 'AMA', 'FrAMA', 'VIDyA', 'StdDev', 'ADX', 'ADXWilder']],
-  ['المذبذبات', ['RSI', 'MACD', 'Stochastic', 'ATR', 'CCI', 'WPR', 'Momentum', 'OsMA', 'Bears', 'Bulls', 'DeMarker', 'RVI', 'TriX', 'Force', 'Chaikin']],
-  ['مؤشرات الحجم', ['Volumes', 'MFI', 'OBV', 'AD']],
-  ['بيل ويليامز', ['Alligator', 'Fractals', 'AO', 'AC', 'Gator', 'BWMFI']],
-];
 const THEME = {
-  light: { name: 'light', bg: '#ffffff', bg2: '#f3f5f8', grid: 'rgba(214,219,227,0.65)', text: '#1b1f26', text2: '#6b7380', axisBg: '#ffffff', border: '#dfe3ea', up: '#1f9d74', down: '#e5283b', wickUp: '#1f9d74', wickDown: '#e5283b', volUp: 'rgba(31,157,116,0.35)', volDown: 'rgba(229,40,59,0.35)', cross: '#7d8591', crossLabel: '#2b3442', line: '#1f6fe5', selection: '#1f6fe5', pineBg: '#ffffffff', pineFg: '#1b1f26ff' },
-  dark: { name: 'dark', bg: '#0b0f17', bg2: '#151b27', grid: 'rgba(40,50,68,0.5)', text: '#c7cedb', text2: '#6f7a90', axisBg: '#0b0f17', border: '#1f2838', up: '#26b07a', down: '#ff4d5e', wickUp: '#26b07a', wickDown: '#ff4d5e', volUp: 'rgba(38,176,122,0.35)', volDown: 'rgba(255,77,94,0.35)', cross: '#8a94a8', crossLabel: '#2a3446', line: '#4c8dff', selection: '#4c8dff', pineBg: '#0b0f17ff', pineFg: '#c7cedbff' },
+  light: { name: 'light', bg: '#ffffff', bg2: '#f3f5f8', grid: 'rgba(196,202,212,0.9)', text: '#1b1f26', text2: '#5c6470', axisBg: '#ffffff', border: '#c9ced6', up: '#26a69a', down: '#ef5350', wickUp: '#26a69a', wickDown: '#ef5350', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#7d8591', crossLabel: '#2b3442', line: '#1f6fe5', selection: '#1f6fe5', pineBg: '#ffffffff', pineFg: '#1b1f26ff' },
+  dark: { name: 'dark', bg: '#000000', bg2: '#121212', grid: 'rgba(70,76,88,0.7)', text: '#d6dae2', text2: '#8a93a3', axisBg: '#000000', border: '#2a2f38', up: '#26a69a', down: '#ef5350', wickUp: '#26a69a', wickDown: '#ef5350', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#8a94a8', crossLabel: '#2a3446', line: '#4c8dff', selection: '#4c8dff', pineBg: '#000000ff', pineFg: '#d6dae2ff' },
 };
+
 let uidc = 1;
 
 export class TChartView {
   constructor(app) {
     this.app = app;
     this.C = app.T.chart;
+    if (this.C.oneClick === undefined || this.C.oneClickV2 === undefined) { this.C.oneClick = true; this.C.oneClickV2 = 1; }
     this.inds = [];
-    this.el = h('section', { class: 'tv hidden', id: 'tv-c' });
-    this.symBox = h('button', { class: 'sym', onclick: () => this.pickSymbol() }, h('b'), h('span'));
-    const btn = (icon, title, fn) => h('button', { class: 'ib', title, html: ic(icon), onclick: fn });
-    this.crossBtn = btn('cross', 'مؤشر التقاطع', () => this.toggleCross());
-    this.railBtn = btn('shapes', 'الكائنات', () => this.toggleRail());
-    this.ocBtn = btn('oneclick', 'التداول بنقرة واحدة', () => this.toggleOneClick());
-    this.el.append(h('header', { class: 'ctop' }, this.symBox, h('div', { class: 'spacer' }),
-      this.crossBtn, btn('fx', 'المؤشرات', () => this.indicatorMenu()), this.railBtn, this.ocBtn,
-      btn('neworder', 'أمر جديد', () => this.app.openOrder({ symbol: this.C.symbol })), btn('dots', 'المزيد', () => this.moreMenu())));
-    this.tfRow = h('div', { class: 'tfrow' });
-    this.rail = h('nav', { class: 'rail' + (this.C.rail ? '' : ' hidden') });
+    this.el = h('section', { class: 'tv hidden mtchart', id: 'tv-c' });
+    const btn = (svg, title, fn, cls = '') => h('button', { class: 'ib ' + cls, title, html: svg, onclick: fn });
+    this.crossBtn = btn(SVG.cross, 'مؤشر التقاطع', () => this.toggleCross());
+    this.tfBtn = h('button', { class: 'mt-tf', onclick: () => this.pickTf() });
+    // RTL toolbar like MT5 Arabic: menu at the right, then crosshair, indicators, timeframe, objects, trade
+    this.el.append(h('header', { class: 'mtbar' },
+      btn(SVG.menu, 'القائمة', () => app.openDrawer()), h('div', { class: 'spacer' }),
+      this.crossBtn, btn(SVG.ind, 'المؤشرات', () => this.openIndicators()), this.tfBtn,
+      btn(SVG.objects, 'الكائنات', () => this.objectsMenu(), 'color'), btn(SVG.trade, 'أمر جديد', () => app.openOrder({ symbol: this.C.symbol }), 'color')));
+    this.oneClick = this.buildOneClick();
+    this.el.append(this.oneClick);
     this.chartEl = h('div');
     this.busy = h('div', { class: 'cbusy hidden' }, h('div', { class: 'spin' }), h('span', {}, 'جارِ التحميل...'));
     this.msg = h('div', { class: 'chart-msg hidden' });
     this.drawPop = h('div', { id: 'drawPop', class: 'floatbar hidden' });
-    this.oneClick = this.buildOneClick();
-    const box = h('div', { class: 'cbox' + (this.C.oneClick ? ' oc-on' : '') }, this.chartEl, this.oneClick, this.drawPop, this.msg, this.busy);
-    this.el.append(this.tfRow, h('div', { class: 'cwrap' }, this.rail, box));
+    this.symName = h('b'); this.symTf = h('span', { class: 'tf' }); this.symDesc = h('div', { class: 'desc' });
+    this.symOv = h('div', { class: 'symov', onclick: () => this.pickSymbol() }, h('div', {}, this.symName, h('span', { class: 'car' }, '▾'), this.symTf), this.symDesc);
+    const box = h('div', { class: 'cbox' }, this.chartEl, this.symOv, this.drawPop, this.msg, this.busy);
+    this.el.append(h('div', { class: 'cwrap' }, box));
     this.chart = new Chart(this.chartEl, {
       onSelectDrawing: (d) => this.showDrawPop(d),
-      onDrawingCreated: () => { this.saveDrawings(); this.setRailTool(null); },
+      onDrawingCreated: () => { this.saveDrawings(); this.chart.setTool(null); },
       onDrawingChanged: () => this.saveDrawings(),
       onLegend: (act, ind) => this.legendAction(act, ind),
       onTradeDrag: (line, price) => this.tradeDrag(line, price),
       onTradeTap: (line) => this.tradeTap(line),
+      onLongPress: (p) => this.chartLongPress(p),
     });
     this.chart.followMode = true; this.chart.follow = true;
+    this.chart.opts.mt5Time = true; this.chart.opts.gridDash = true;
     this.history = tradesOverlay();
     this.history.showLines = true;
     this.indObjs = objectsOverlay();
     this.seps = { pane: 'main', draw: (ch, ctx, pane) => this.drawSeparators(ch, ctx, pane) };
     this.chart.overlays = [this.seps, this.indObjs, this.history];
     this.applyTheme();
-    this.buildRail();
-    this.renderTf();
-    this.ocBtn.classList.toggle('on', !!this.C.oneClick);
     this.C.crosshair = false;
+    this.renderTf();
   }
   applyTheme() {
     const th = THEME[this.app.T.theme] || THEME.light;
@@ -74,14 +73,16 @@ export class TChartView {
     this.chart.setOptions({ chartType: this.C.type === 'bars' ? 'bars' : this.C.type === 'line' ? 'line' : 'candles', showVolume: !!this.C.volumes, grid: this.C.grid !== false });
     this.chart.invalidate();
   }
-  renderTf() {
-    this.tfRow.innerHTML = '';
-    for (const tf of TFS) this.tfRow.append(h('button', { class: tf === this.C.tf ? 'on' : '', onclick: () => this.setTf(tf) }, tfShort(tf)));
+  renderTf() { this.tfBtn.textContent = tfShort(this.C.tf); }
+  async pickTf() {
+    const v = await menu('الإطار الزمني', TFS.map((tf) => ({ label: tfShort(tf) + (tf === this.C.tf ? '  ✓' : ''), value: tf, icon: ic('clock') })));
+    if (v) this.setTf(v);
   }
   setTf(tf) { this.C.tf = tf; this.renderTf(); this.app.saveState(); this.reload(); }
 
   // ---------------------------------------------------------------- data
   show() {
+    this.oneClick.classList.toggle('hidden', !this.C.oneClick);
     if (!this.loaded || this.loadedSym !== this.C.symbol || this.loadedTf !== this.C.tf) this.reload();
     else { setTimeout(() => this.chart.resize(), 20); this.frame(new Set([this.C.symbol]), performance.now(), true); }
   }
@@ -99,8 +100,8 @@ export class TChartView {
       for (let i = 0; i < s.n; i++) this.tms[i] = s.t[i] * 1000;
       const spec = feed.spec;
       this.chart.setSymbol({ name: sym, digits: spec.digits, point: spec.point, contractSize: spec.contract }, (TF_MINUTES[this.C.tf] || 1) * 60000, tfShort(this.C.tf));
-      this.symBox.firstChild.textContent = sym + ', ' + tfShort(this.C.tf);
-      this.symBox.lastChild.textContent = spec.description;
+      this.symName.textContent = sym; this.symTf.textContent = tfShort(this.C.tf); this.symDesc.textContent = spec.description;
+      this.renderTf();
       this.loaded = true; this.loadedSym = sym; this.loadedTf = this.C.tf;
       this.pushBars(false);
       this.chart.scrollToEnd();
@@ -108,7 +109,7 @@ export class TChartView {
       this.buildIndicators();
       this.refreshHistory();
       this.refreshTrade();
-      this.updateOneClick();
+      this._ock = 0; this.updateOneClick();
     } catch (e) { console.error(e); toast('تعذر تحميل الرسم: ' + e.message); }
     this.setBusy(false);
   }
@@ -118,6 +119,10 @@ export class TChartView {
     if (n <= 0) { this.chart.setBars(null); this.showMsg('لا توجد بيانات قبل هذا التاريخ'); return; }
     const sub = (a) => a.subarray(0, n);
     this.bars = { t: this.tms.subarray(0, n), o: sub(s.o), h: sub(s.h), l: sub(s.l), c: sub(s.c), v: sub(s.v), length: n };
+    // MT5 bar countdown under the price tag
+    const tfSec = (TF_MINUTES[this.C.tf] || 1) * 60;
+    const left = tfSec < 86400 * 7 ? Math.max(0, s.t[s.cur] + tfSec - Math.floor(this.app.market.clock / 1000)) : -1;
+    this.chart.countdown = left >= 0 && !this.feed.q.closed ? (left >= 3600 ? `${Math.floor(left / 3600)}:${p2(Math.floor(left % 3600 / 60))}:${p2(left % 60)}` : `${p2(Math.floor(left / 60))}:${p2(left % 60)}`) : '';
     this.chart.setBars(this.bars, keep, true);
   }
   showMsg(t) { this.msg.textContent = t || ''; this.msg.classList.toggle('hidden', !t); }
@@ -129,7 +134,7 @@ export class TChartView {
       for (const ind of this.inds) {
         if (!ind.live) continue;
         try {
-          if (ind.live instanceof LiveBuiltin) ind.live.update();
+          if (ind.live instanceof LiveBuiltin || ind.live instanceof LiveDerived) ind.live.update();
           else if (ind.live.update(force)) { ind.res = ind.live.res; ind.offset = ind.live.offset; ind.title = ind.live.title; this.indObjs.set(this.inds.flatMap((x) => (x.live && x.live.objects) || [])); this._legend = true; }
         } catch (e) { console.error(e); ind.error = { msg: e.message }; ind.live = null; }
       }
@@ -141,6 +146,7 @@ export class TChartView {
     if (dirty.has(sym) || A._accDirty || force) this.refreshTrade();
     if (A._accDirty) this.refreshHistory();
     if (this.C.crosshair && !this.chart.crossLocked) { this.C.crosshair = false; this.crossBtn.classList.remove('on'); }
+    if (ts - (this._cd || 0) > 500 && !dirty.has(sym)) { this._cd = ts; this.pushBars(true); }
   }
 
   // ---------------------------------------------------------------- trade levels
@@ -212,44 +218,69 @@ export class TChartView {
     }
   }
 
-  // ---------------------------------------------------------------- one-click trading
+  // ---------------------------------------------------------------- one-click trading panel (SELL | lot | BUY)
   buildOneClick() {
-    this.ocSell = h('button', { class: 'oc sellb', onclick: () => this.quick(OT.SELL) }, h('small', {}, 'SELL'), h('b'));
-    this.ocBuy = h('button', { class: 'oc buyb', onclick: () => this.quick(OT.BUY) }, h('small', {}, 'BUY'), h('b'));
-    this.ocLot = h('input', { type: 'number', step: '0.01', min: '0.01', value: this.C.lot || 0.01, onchange: (e) => { this.C.lot = Math.max(0.01, +e.target.value || 0.01); e.target.value = this.C.lot; this.app.saveState(); } });
-    return h('div', { class: 'oneclick' + (this.C.oneClick ? '' : ' hidden') }, this.ocSell, this.ocLot, this.ocBuy);
+    this.ocSell = h('button', { class: 'oc', onclick: () => this.quick(OT.SELL) }, h('small', {}, 'SELL'), h('b'));
+    this.ocBuy = h('button', { class: 'oc', onclick: () => this.quick(OT.BUY) }, h('small', {}, 'BUY'), h('b'));
+    this.ocLot = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0.01', value: (+this.C.lot || 0.01).toFixed(2), onchange: (e) => this.setLot(+e.target.value) });
+    const stepBtn = (svg, d) => h('button', { class: 'lotb', html: svg, onclick: () => this.setLot((+this.C.lot || 0.01) + d) });
+    return h('div', { class: 'ocbar' + (this.C.oneClick ? '' : ' hidden') }, this.ocSell, h('div', { class: 'oclot' }, stepBtn(SVG.dn, -0.01), this.ocLot, stepBtn(SVG.up, 0.01)), this.ocBuy);
+  }
+  setLot(v) {
+    const spec = this.feed ? this.feed.spec : { volMin: 0.01, volMax: 100, volStep: 0.01 };
+    v = Math.min(spec.volMax, Math.max(spec.volMin, Math.round(v / spec.volStep) * spec.volStep));
+    this.C.lot = +v.toFixed(2);
+    this.ocLot.value = this.C.lot.toFixed(2);
+    this.app.saveState();
   }
   updateOneClick() {
     if (!this.C.oneClick || !this.feed) return;
     const q = this.feed.q, d = this.feed.spec.digits;
-    const k = q.msc;
-    if (k === this._ock) return;
-    this._ock = k;
+    if (q.msc === this._ock) return;
+    this._ock = q.msc;
     this.ocSell.lastChild.innerHTML = priceHTML(q.bid, d);
     this.ocBuy.lastChild.innerHTML = priceHTML(q.ask, d);
+    const cls = q.dir < 0 ? 'd' : 'u';
+    this.ocSell.className = 'oc ' + cls; this.ocBuy.className = 'oc ' + cls;
   }
-  async toggleOneClick() {
-    if (!this.C.oneClick && !this.app.T.ocAccepted) {
-      const ok = await confirmBox('التداول بنقرة واحدة ينفّذ الصفقة فوراً عند الضغط على BUY أو SELL بدون شاشة تأكيد. هل تريد تفعيله؟', 'تفعيل');
-      if (!ok) return;
-      this.app.T.ocAccepted = true;
-    }
+  toggleOneClick() {
     this.C.oneClick = !this.C.oneClick;
     this.oneClick.classList.toggle('hidden', !this.C.oneClick);
-    this.ocBtn.classList.toggle('on', this.C.oneClick);
-    this.chartEl.parentNode.classList.toggle('oc-on', this.C.oneClick);
     this._ock = 0; this.updateOneClick();
     this.app.saveState();
+    setTimeout(() => this.chart.resize(), 30);
   }
   quick(type) {
     haptic(10);
     const r = this.app.trade({ action: ACT.DEAL, symbol: this.C.symbol, type, volume: +this.C.lot || 0.01 });
     if (!r.ok) toast(RC_AR[r.retcode] || r.comment);
   }
-  toggleCross() {
+  /** long press on the chart: pending orders at that price (MT5 trading from the chart) */
+  async chartLongPress(p) {
+    if (p.pane !== 'main' || !this.feed) return;
+    haptic(15);
+    const A = this.app, q = this.feed.q, spec = this.feed.spec;
+    if (!q.bid) return;
+    const price = Math.round(p.price / spec.point) * spec.point;
+    const f = (v) => v.toFixed(spec.digits);
+    const lot = +this.C.lot || 0.01;
+    const above = price > q.ask, below = price < q.bid;
+    const items = [];
+    if (below) items.push({ label: `Buy Limit ${vol(lot)} at ${f(price)}`, value: OT.BUY_LIMIT, icon: ic('arrowup') }, { label: `Sell Stop ${vol(lot)} at ${f(price)}`, value: OT.SELL_STOP, icon: ic('arrowdn') });
+    if (above) items.push({ label: `Sell Limit ${vol(lot)} at ${f(price)}`, value: OT.SELL_LIMIT, icon: ic('arrowdn') }, { label: `Buy Stop ${vol(lot)} at ${f(price)}`, value: OT.BUY_STOP, icon: ic('arrowup') });
+    items.push({ label: 'أمر جديد بهذا السعر...', value: 'order', icon: ic('neworder') }, { label: 'خط أفقي هنا', value: 'hline', icon: ic('hline') }, { label: 'مؤشر التقاطع', value: 'cross', icon: ic('cross') });
+    const v = await menu(`${spec.name} · ${f(price)}`, items);
+    if (v === undefined || v === null) return;
+    if (v === 'order') { A.openOrder({ symbol: spec.name, type: above ? OT.SELL_LIMIT : OT.BUY_LIMIT, price }); return; }
+    if (v === 'cross') { this.toggleCross(p.x, p.y); return; }
+    if (v === 'hline') { this.chart.drawings.push({ id: 'd' + Date.now(), type: 'hline', pts: [{ t: this.bars.t[this.bars.length - 1], p: price }], style: { color: '#2962ff', width: 1, dash: 'solid' } }); this.chart.invalidate(); this.saveDrawings(); return; }
+    const r = A.trade({ action: ACT.PENDING, symbol: spec.name, type: v, volume: lot, price });
+    toast(r.ok ? `#${r.order} ${['', '', 'buy limit', 'sell limit', 'buy stop', 'sell stop'][v]} ${vol(lot)} at ${f(price)}` : 'تعذّر: ' + (RC_AR[r.retcode] || r.comment));
+  }
+  toggleCross(x, y) {
     const ch = this.chart;
     this.C.crosshair = !this.C.crosshair;
-    if (this.C.crosshair) { ch.crossLocked = true; ch.setCross(ch.W / 2, ch.H / 2); }
+    if (this.C.crosshair) { ch.crossLocked = true; ch.setCross(x ?? ch.W / 2, y ?? ch.H / 2); }
     else { ch.crossLocked = false; ch.cross = null; ch.invalidateOverlay(); }
     this.crossBtn.classList.toggle('on', this.C.crosshair);
   }
@@ -261,51 +292,48 @@ export class TChartView {
     if (v && v !== this.C.symbol) { this.C.symbol = v; A.saveState(); this.reload(); }
   }
 
-  // ---------------------------------------------------------------- indicators
-  indicatorMenu() {
-    const A = this.app;
-    const files = A.files.filter((f) => f.kind === 'ind' || f.kind === 'pine');
-    const body = h('div');
-    const s = sheet({ title: 'المؤشرات', body, wide: true });
-    const cur = h('div');
-    body.append(cur);
-    if (this.inds.length) {
-      cur.append(h('div', { class: 'sec' }, 'على الرسم'));
-      for (const ind of this.inds) cur.append(h('div', { class: 'lrow' }, h('div', { class: 't' }, h('b', { class: 'ltr', style: { textAlign: 'right' } }, ind.title || ind.spec.kind), h('span', {}, ind.paneId === 'main' ? 'النافذة الرئيسية' : 'نافذة منفصلة')),
-        h('button', { class: 'ib sm', html: ic('sliders'), onclick: () => { s.close(); this.indicatorSettings(ind); } }),
-        h('button', { class: 'ib sm', html: ic('trash'), onclick: () => { s.close(); this.legendAction('remove', ind); } })));
-    }
-    const add = (title, sub, fn) => body.append(h('div', { class: 'lrow', onclick: () => { s.close(); fn(); } }, h('div', { class: 't' }, h('b', { class: 'ltr', style: { textAlign: 'right' } }, title), h('span', {}, sub)), h('span', { html: ic('plus') })));
-    for (const [g, kinds] of GROUPS) {
-      body.append(h('div', { class: 'sec' }, g));
-      for (const k of kinds) { const d = BUILTINS.find((x) => x.kind === k); if (d) add(d.name, d.ar, () => this.addIndicator({ src: 'builtin', kind: d.kind, params: d.params.map((p) => p[2]) })); }
-    }
-    body.append(h('div', { class: 'sec' }, 'مؤشراتي (MQL5 و Pine)'));
-    if (!files.length) body.append(h('div', { class: 'note' }, 'أضف مؤشراتك من الإعدادات ← المكتبة، ثم ستظهر هنا.'));
-    for (const f of files) add(f.name, f.kind === 'pine' ? 'TradingView Pine' : 'MQL5 مؤشر مخصص', () => this.addIndicator({ src: f.kind === 'pine' ? 'pine' : 'mql', fileId: f.id, inputs: {} }));
-  }
+  // ---------------------------------------------------------------- indicators (MT5: windows, several per window, apply to indicator data)
+  openIndicators() { this.app.openPage(new IndicatorsPage(this.app, this)); }
   addIndicator(spec) {
-    spec.uid = 'i' + (uidc++) + Date.now() % 10000;
+    spec.uid = spec.uid || 'i' + (uidc++) + Date.now() % 100000;
     this.C.indicators.push(spec);
     this.app.saveState();
     this.buildIndicators();
-    if (spec.src === 'builtin') this.indicatorSettings(this.inds.find((x) => x.spec.uid === spec.uid));
+  }
+  /** window of an indicator spec: 'main' or a sub-window id */
+  winOf(spec, liveWindow) {
+    if (spec.win && spec.win !== 'main') return spec.win;
+    if (liveWindow && liveWindow !== 'main') return 'w' + spec.uid;
+    return 'main';
   }
   buildIndicators() {
     if (!this.feed) return;
     const A = this.app;
     const s = this.feed.series.get(this.C.tf);
     this.inds = [];
+    const byWin = new Map();
     for (const spec of this.C.indicators) {
       const inst = { spec, uid: spec.uid, title: '', visible: spec.visible !== false, offset: 0, res: null, error: null, paneId: 'main', live: null };
       try {
         if (spec.src === 'builtin') {
           const def = BUILTINS.find((d) => d.kind === spec.kind);
-          const L = new LiveBuiltin(def, spec.params, s);
-          L.update();
-          inst.live = L; inst.res = L.res; inst.title = L.title;
-          inst.paneId = L.window === 'main' ? 'main' : spec.uid;
-          if (L.window === 'main') inst.scale = 'none';
+          let L;
+          const winGuess = spec.win || 'main';
+          const sibs = byWin.get(winGuess) || [];
+          if ((spec.applyTo === 'first' || spec.applyTo === 'prev') && isPriceInd(def) && sibs.length) {
+            const par = spec.applyTo === 'first' ? sibs[0] : sibs[sibs.length - 1];
+            if (!par.live || !(par.live instanceof LiveBuiltin || par.live instanceof LiveDerived)) throw new Error('التطبيق على بيانات مؤشر يتطلب مؤشراً مدمجاً قبله في النافذة');
+            L = new LiveDerived(def, spec.params, s, par.live);
+            L.update();
+            inst.title = `${L.title} (${par.title})`;
+          } else {
+            L = new LiveBuiltin(def, spec.params, s);
+            L.update();
+            inst.title = L.title;
+          }
+          inst.live = L; inst.res = L.res;
+          inst.paneId = this.winOf(spec, L.window);
+          if (inst.paneId === 'main') inst.scale = 'none';
         } else {
           const f = A.files.find((x) => x.id === spec.fileId);
           if (!f) throw new Error('الملف محذوف من المكتبة');
@@ -319,87 +347,52 @@ export class TChartView {
           const L = new LiveCustom(spec.src === 'pine' ? 'pine' : 'mql', payload, this.feed, this.C.tf, this.feed.spec);
           L.update(true);
           inst.live = L; inst.res = L.res; inst.offset = L.offset; inst.title = L.title;
-          inst.paneId = L.window === 'main' ? 'main' : spec.uid;
-          if (L.window === 'main') inst.scale = 'none';
+          inst.paneId = this.winOf(spec, L.window);
+          if (inst.paneId === 'main') inst.scale = 'none';
         }
       } catch (e) {
         console.error(e);
         inst.error = { msg: e.message };
         inst.title = spec.kind || (A.files.find((x) => x.id === spec.fileId) || {}).name || 'indicator';
+        inst.paneId = spec.win || 'main';
         toast('خطأ في المؤشر: ' + e.message);
       }
+      // remember the real window so later indicators can join it
+      if (!spec.win || spec.win === 'main') spec.win = inst.paneId;
+      if (!byWin.has(inst.paneId)) byWin.set(inst.paneId, []);
+      byWin.get(inst.paneId).push(inst);
       this.inds.push(inst);
     }
+    // order: an indicator calculated on another one must update after it (array order already guarantees it)
     this.indObjs.set(this.inds.flatMap((x) => (x.live && x.live.objects) || []));
     this.chart.setIndicators(this.inds);
   }
   legendAction(act, ind) {
     if (act === 'toggle') { ind.spec.visible = ind.visible === false; ind.visible = ind.spec.visible; this.app.saveState(); this.chart.setIndicators(this.inds); }
-    else if (act === 'remove') { this.C.indicators = this.C.indicators.filter((x) => x.uid !== ind.spec.uid); this.app.saveState(); this.buildIndicators(); }
-    else if (act === 'settings') this.indicatorSettings(ind);
+    else if (act === 'remove') this.removeIndicator(ind.spec.uid);
+    else if (act === 'settings') indicatorSettings(this.app, this, ind.spec, ind);
     else if (act === 'source') { if (ind.spec.fileId) this.app.openEditor(ind.spec.fileId); else toast('مؤشر MT5 مدمج'); }
   }
-  indicatorSettings(inst) {
-    if (!inst) return;
-    const spec = inst.spec;
-    const body = h('div', { class: 'col' });
-    const vals = {};
-    if (spec.src === 'builtin') {
-      const def = BUILTINS.find((d) => d.kind === spec.kind);
-      if (!def.params.length) { toast('لا توجد إعدادات لهذا المؤشر'); return; }
-      def.params.forEach((p, i) => {
-        const [label, , dflt, type] = p;
-        const cur = spec.params[i] ?? dflt;
-        let inp;
-        if (type === 'ma') inp = h('select', {}, MA_NAMES.map((n, k) => h('option', { value: k, selected: k === cur }, n)));
-        else if (type === 'price') inp = h('select', {}, Object.entries(PRICE_NAMES).map(([k, n]) => h('option', { value: k, selected: +k === cur }, n)));
-        else if (type === 'sto') inp = h('select', {}, h('option', { value: 0, selected: cur === 0 }, 'Low/High'), h('option', { value: 1, selected: cur === 1 }, 'Close/Close'));
-        else inp = h('input', { type: 'number', value: cur, step: type === 'double' ? 'any' : 1 });
-        vals[i] = { inp, type };
-        body.append(h('div', { class: 'field' }, h('label', {}, label), inp));
-      });
-    } else if (spec.src === 'mql' && inst.meta) {
-      for (const p of inst.meta.inputs) {
-        const cur = spec.inputs[p.name] ?? p.def;
-        let inp;
-        if (p.kind === 'bool') inp = h('select', {}, h('option', { value: 'true', selected: !!cur }, 'true'), h('option', { value: 'false', selected: !cur }, 'false'));
-        else if (p.kind === 'enum' && p.options) inp = h('select', {}, p.options.map((o) => h('option', { value: o.value, selected: o.value === cur }, o.label)));
-        else inp = h('input', { type: p.kind === 'string' ? 'text' : 'number', value: cur, step: 'any' });
-        vals[p.name] = { inp, type: p.kind };
-        body.append(h('div', { class: 'field' }, h('label', {}, p.label), inp));
-      }
-      if (!inst.meta.inputs.length) body.append(h('div', { class: 'note' }, 'لا توجد مدخلات لهذا المؤشر'));
-    } else { toast('لا توجد إعدادات'); return; }
-    const s = sheet({
-      title: inst.title, body,
-      footer: [h('button', { class: 'btn pri', style: { flex: 1 }, onclick: () => {
-        if (spec.src === 'builtin') spec.params = Object.keys(vals).map((k) => +vals[k].inp.value);
-        else for (const [k, v] of Object.entries(vals)) spec.inputs[k] = v.type === 'bool' ? v.inp.value === 'true' : v.type === 'string' ? v.inp.value : +v.inp.value;
-        this.app.saveState(); s.close(); this.buildIndicators();
-      } }, 'تطبيق'), h('button', { class: 'btn', onclick: () => s.close() }, 'إلغاء')],
-    });
+  removeIndicator(uid) {
+    const C = this.C;
+    const spec = C.indicators.find((x) => x.uid === uid);
+    C.indicators = C.indicators.filter((x) => x.uid !== uid);
+    // indicators applied to its data fall back to Close
+    if (spec) for (const o of C.indicators) if (o.win === spec.win && (o.applyTo === 'first' || o.applyTo === 'prev') && !C.indicators.some((x) => x.win === o.win && x !== o && C.indicators.indexOf(x) < C.indicators.indexOf(o))) o.applyTo = 1;
+    this.app.saveState();
+    this.buildIndicators();
   }
 
-  // ---------------------------------------------------------------- objects (drawings)
-  buildRail() {
-    this.rail.innerHTML = '';
-    this.rail.append(h('button', { class: 'ib', title: 'مؤشر', html: ic('cursor'), onclick: () => this.setRailTool(null) }));
-    for (const [k, t] of Object.entries(TOOLS)) this.rail.append(h('button', { class: 'ib', title: t.name, 'data-tool': k, html: ic(TOOL_ICONS[k] || 'trend'), onclick: () => this.setRailTool(k) }));
-    this.rail.append(h('button', { class: 'ib', title: 'مغناطيس', html: ic('magnet'), onclick: (e) => { this.chart.opts.magnet = !this.chart.opts.magnet; e.currentTarget.classList.toggle('on', this.chart.opts.magnet); } }));
-    this.rail.append(h('button', { class: 'ib', title: 'حذف كل الكائنات', html: ic('trash'), onclick: () => { this.chart.setDrawings([]); this.saveDrawings(); toast('تم حذف الكائنات'); } }));
-    this.railBtn.classList.toggle('on', !!this.C.rail);
-  }
-  setRailTool(k) {
-    this.chart.setTool(k);
-    for (const b of this.rail.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === k);
-    if (k) toast('اضغط على الرسم: ' + TOOLS[k].name);
-  }
-  toggleRail() {
-    this.C.rail = !this.C.rail;
-    this.rail.classList.toggle('hidden', !this.C.rail);
-    this.railBtn.classList.toggle('on', this.C.rail);
-    this.app.saveState();
-    setTimeout(() => this.chart.resize(), 30);
+  // ---------------------------------------------------------------- objects (MT5 objects list)
+  async objectsMenu() {
+    const items = Object.entries(TOOLS).map(([k, t]) => ({ label: t.name, value: k, icon: ic({ trend: 'trend', ray: 'ray', extended: 'channel', arrow: 'trend', hline: 'hline', hray: 'hline', vline: 'vline', rect: 'rect', channel: 'channel', fib: 'fib', long: 'longpos', short: 'shortpos', measure: 'ruler', text: 'text' }[k] || 'trend') }));
+    items.push({ label: 'المغناطيس' + (this.chart.opts.magnet ? '  ✓' : ''), value: '_mag', icon: ic('magnet') }, { label: 'حذف كل الكائنات', value: '_clear', icon: ic('trash') });
+    const v = await menu('الكائنات', items);
+    if (!v) return;
+    if (v === '_mag') { this.chart.opts.magnet = !this.chart.opts.magnet; return; }
+    if (v === '_clear') { if (await confirmBox('حذف كل الكائنات من الرسم؟', 'حذف', true)) { this.chart.setDrawings([]); this.saveDrawings(); } return; }
+    this.chart.setTool(v);
+    toast('اضغط على الرسم لوضع: ' + TOOLS[v].name);
   }
   showDrawPop(d) {
     const p = this.drawPop;
@@ -447,6 +440,7 @@ export class TChartView {
       { label: 'فواصل الفترات' + on(C.separators), value: 'sep', icon: ic('vline') },
       { label: 'مستويات التداول' + on(C.levels), value: 'levels', icon: ic('trades') },
       { label: 'سجل الصفقات على الرسم' + on(C.history), value: 'hist', icon: ic('history') },
+      { label: 'التداول بنقرة واحدة' + on(C.oneClick), value: 'oc', icon: ic('oneclick') },
       { label: 'حذف كل المؤشرات', value: 'clearInd', icon: ic('trash') },
     ]);
     if (!v) return;
@@ -458,6 +452,7 @@ export class TChartView {
     else if (v === 'levels') C.levels = C.levels === false;
     else if (v === 'hist') C.history = C.history === false;
     else if (v === 'clearInd') { C.indicators = []; this.buildIndicators(); }
+    else if (v === 'oc') { this.toggleOneClick(); return; }
     this.app.saveState();
     this.applyTheme();
     this.refreshTrade(); this.refreshHistory();
