@@ -46,7 +46,7 @@ export class SpecPage extends Page {
       kv('الأرقام العشرية:', String(s.digits)), kv('حجم العقد:', String(s.contract)), kv('طريقة الحساب:', s.calc === 'forex' ? 'Forex' : 'CFD'),
       kv('عملة الهامش:', s.calc === 'forex' ? s.base : s.quote), kv('عملة الربح:', s.quote),
       kv('أقل حجم:', String(s.volMin)), kv('أكبر حجم:', String(s.volMax)), kv('خطوة الحجم:', String(s.volStep)),
-      kv('مستوى الإيقاف:', s.stopsLevel + ' نقطة'), kv('السواب الثلاثي:', 'الأربعاء'),
+      kv('مستوى الإيقاف:', s.stopsLevel + ' نقطة'), kv('السواب الثلاثي:', 'الأربعاء'), s.maxLev ? kv('أقصى رافعة للرمز:', '1:' + s.maxLev) : null,
       kv('البيانات:', meta.from ? `${String(meta.from).slice(0, 10)} → ${String(meta.to).slice(0, 10)}` : '—')));
     // editable
     const num = (k, label, step = 'any') => h('div', { class: 'field' }, h('label', {}, label), h('input', { type: 'number', step, value: s[k], onchange: (e) => { A.setSpecOverride(sym, { [k]: +e.target.value }); toast('تم الحفظ'); } }));

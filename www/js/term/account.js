@@ -66,7 +66,7 @@ export class Account {
   }
   /** margin of `vol` lots (MT5 forex / CFD calculation) in account currency */
   marginMoney(spec, vol, price) {
-    const lev = this.opts.leverage || 100;
+    const lev = Math.min(this.opts.leverage || 100, spec.maxLev || Infinity); // indices / crypto have a lower maximum leverage (like Exness)
     if (spec.calc === 'forex') return toUSD(vol * spec.contract / lev, spec.base, (s) => (s === spec.name ? price : this.rate(s))) * this.mult;
     return toUSD(vol * spec.contract * price / lev, spec.quote, (s) => this.rate(s)) * this.mult;
   }

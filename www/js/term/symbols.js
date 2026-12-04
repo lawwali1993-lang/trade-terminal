@@ -7,9 +7,11 @@ export const CATALOG = {
   EURUSD: { description: 'Euro vs US Dollar', ar: 'اليورو مقابل الدولار', digits: 5, contract: 100000, base: 'EUR', quote: 'USD', calc: 'forex', spread: 10, group: 'Forex', volMax: 200 },
   GBPUSD: { description: 'Great Britain Pound vs US Dollar', ar: 'الجنيه الإسترليني مقابل الدولار', digits: 5, contract: 100000, base: 'GBP', quote: 'USD', calc: 'forex', spread: 12, group: 'Forex', volMax: 200 },
   USDJPY: { description: 'US Dollar vs Japanese Yen', ar: 'الدولار مقابل الين الياباني', digits: 3, contract: 100000, base: 'USD', quote: 'JPY', calc: 'forex', spread: 12, group: 'Forex', volMax: 200 },
-  BTCUSD: { description: 'Bitcoin vs US Dollar', ar: 'البيتكوين مقابل الدولار', digits: 2, contract: 1, base: 'BTC', quote: 'USD', calc: 'cfd', spread: 1500, group: 'Crypto', volMax: 20 },
+  BTCUSD: { description: 'Bitcoin vs US Dollar', ar: 'البيتكوين مقابل الدولار', digits: 2, contract: 1, base: 'BTC', quote: 'USD', calc: 'cfd', spread: 1500, group: 'Crypto', volMax: 20, maxLev: 400 },
+  US30: { description: 'US Wall Street 30 Index', ar: 'مؤشر داو جونز 30', digits: 2, contract: 1, base: 'USD', quote: 'USD', calc: 'cfd', spread: 250, group: 'Indices', volMax: 100, maxLev: 400 },
+  USTEC: { description: 'US Tech 100 Index', ar: 'مؤشر ناسداك 100', digits: 2, contract: 1, base: 'USD', quote: 'USD', calc: 'cfd', spread: 150, group: 'Indices', volMax: 100, maxLev: 400 },
 };
-export const ORDER_PREF = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'XAGUSD', 'BTCUSD'];
+export const ORDER_PREF = ['XAUUSD', 'US30', 'USTEC', 'BTCUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'XAGUSD'];
 
 const FX = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD'];
 
@@ -18,6 +20,8 @@ export function guessInfo(name, digits) {
   const n = String(name).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const core = Object.keys(CATALOG).find((k) => n.startsWith(k));
   if (core) return { ...CATALOG[core], description: CATALOG[core].description, digits: digits ?? CATALOG[core].digits };
+  if (/^(NAS|NDX|US100|USTEC|USTECH)/.test(n)) return { ...CATALOG.USTEC, digits: digits ?? 2 };
+  if (/^(DJ|DOW|US30|WS30|USA30)/.test(n)) return { ...CATALOG.US30, digits: digits ?? 2 };
   const b = n.slice(0, 3), q = n.slice(3, 6);
   if (FX.includes(b) && FX.includes(q)) return { description: b + ' vs ' + q, ar: b + '/' + q, digits: digits ?? (q === 'JPY' ? 3 : 5), contract: 100000, base: b, quote: q, calc: 'forex', spread: 15, group: 'Forex', volMax: 200 };
   if (b === 'XAU' || b === 'XAG' || b === 'XPT' || b === 'XPD') return { description: name, ar: name, digits: digits ?? 2, contract: b === 'XAG' ? 5000 : 100, base: b, quote: 'USD', calc: 'cfd', spread: 25, group: 'Metals', volMax: 100 };
@@ -35,7 +39,7 @@ export function makeSpec(name, meta = {}, ov = {}) {
     digits: info.digits, contract: info.contract, base: info.base, quote: info.quote, calc: info.calc,
     volMin: 0.01, volMax: info.volMax || 100, volStep: 0.01, stopsLevel: 0, freezeLevel: 0,
     swapLong: 0, swapShort: 0, swapMode: 'points', swap3day: 3,
-    spread: info.spread, spreadMode: meta.hasSpread ? 'data' : 'fixed', commission: 0,
+    spread: info.spread, spreadMode: meta.hasSpread ? 'data' : 'fixed', commission: 0, maxLev: info.maxLev || 0,
     hasSpread: !!meta.hasSpread,
   };
   Object.assign(s, ov || {});

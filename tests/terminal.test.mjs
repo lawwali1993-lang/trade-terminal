@@ -206,3 +206,15 @@ function setup(opts = {}, bases = { XAUUSD: [gold, goldSpec] }) {
   }
   check(`all ${BUILTINS.length} MT5 built-in indicators match on the live chart and never see future bars`, bad.length === 0, bad);
 }
+
+{
+  // indices: Dow Jones / Nasdaq CFDs (contract 1, maximum leverage 1:400 like Exness)
+  const us30 = synth(100, T0, 42000, (i, p) => [p, p + 6, p - 4, p + 2]);
+  const { acc, mk } = setup({ leverage: 2000 }, { XAUUSD: [gold, goldSpec], US30: [us30, makeSpec('US30', {}, {})] });
+  const q = mk.quote('US30');
+  acc.send({ action: ACT.DEAL, symbol: 'US30', type: OT.BUY, volume: 1 });
+  check('US30 margin uses 1:400 cap', near(acc.margin(), 1 * 1 * q.ask / 400, 1e-6), [acc.margin(), q.ask]);
+  acc.updateFloating();
+  check('US30 1 lot = $1 per index point', near(acc.positions[0].profit, Math.round((q.bid - q.ask) * 100) / 100, 0.011), acc.positions[0].profit);
+  check('imported NAS100 maps to the Nasdaq spec', makeSpec('NAS100').contract === 1 && makeSpec('NAS100').maxLev === 400 && makeSpec('US30m').digits === 2);
+}

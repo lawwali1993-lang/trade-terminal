@@ -9,6 +9,8 @@ export const SPECS = {
   EURUSD: { scale: 100000, description: 'Euro / U.S. Dollar', type: 'forex', digits: 5, point: 0.00001, contractSize: 100000, baseCurrency: 'EUR', quoteCurrency: 'USD', defaultSpread: 10 },
   GBPUSD: { scale: 100000, description: 'British Pound / U.S. Dollar', type: 'forex', digits: 5, point: 0.00001, contractSize: 100000, baseCurrency: 'GBP', quoteCurrency: 'USD', defaultSpread: 12 },
   USDJPY: { scale: 1000, description: 'U.S. Dollar / Japanese Yen', type: 'forex', digits: 3, point: 0.001, contractSize: 100000, baseCurrency: 'USD', quoteCurrency: 'JPY', defaultSpread: 12 },
+  US30: { duka: 'USA30IDXUSD', scale: 1000, description: 'US Wall Street 30 Index (Dow Jones)', type: 'index', digits: 2, point: 0.01, contractSize: 1, baseCurrency: 'USD', quoteCurrency: 'USD', defaultSpread: 250 },
+  USTEC: { duka: 'USATECHIDXUSD', scale: 1000, description: 'US Tech 100 Index (Nasdaq)', type: 'index', digits: 2, point: 0.01, contractSize: 1, baseCurrency: 'USD', quoteCurrency: 'USD', defaultSpread: 150 },
   BTCUSD: { scale: 10, description: 'Bitcoin / U.S. Dollar', type: 'crypto', digits: 1, point: 0.1, contractSize: 1, baseCurrency: 'BTC', quoteCurrency: 'USD', defaultSpread: 300 },
 };
 export const DAY = 864e5;
@@ -41,7 +43,8 @@ export function unlzma(u8) {
 const p2 = (x) => String(x).padStart(2, '0');
 export function dayUrl(sym, d, file) {
   const dt = new Date(d);
-  return `https://datafeed.dukascopy.com/datafeed/${sym}/${dt.getUTCFullYear()}/${p2(dt.getUTCMonth())}/${p2(dt.getUTCDate())}/${file}`;
+  const inst = (SPECS[sym] && SPECS[sym].duka) || sym;
+  return `https://datafeed.dukascopy.com/datafeed/${inst}/${dt.getUTCFullYear()}/${p2(dt.getUTCMonth())}/${p2(dt.getUTCDate())}/${file}`;
 }
 /** Minute candles of one UTC day → array of [t,o,h,l,c,v] (flat filler candles removed). */
 export async function fetchDayCandles(sym, d) {

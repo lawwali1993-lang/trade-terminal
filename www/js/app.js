@@ -90,6 +90,9 @@ class App {
       this.account = Account.restore(sess.account, this.market, this.accHooks());
       this.journal = sess.journal || [];
       this.watch = (sess.watch || []).filter((s) => avail.includes(s));
+      // symbols added by an app update appear in Market Watch automatically
+      const known = sess.known || sess.watch || [];
+      for (const s of ORDER_PREF.filter((x) => avail.includes(x)).concat(avail)) if (!known.includes(s) && !this.watch.includes(s)) this.watch.push(s);
     } else {
       this.watch = ORDER_PREF.filter((s) => avail.includes(s)).concat(avail.filter((s) => !ORDER_PREF.includes(s)));
       this.market.speed = 60;
@@ -233,7 +236,7 @@ class App {
   saveSoon() { clearTimeout(this._ss); this._ss = setTimeout(() => this.saveSession(), 800); }
   saveSession() {
     if (!this.account) return;
-    const s = { v: 1, clock: this.market.clock, speed: this.market.speed, watch: this.watch, account: this.account.serialize(), journal: this.journal.slice(-1000), saved: Date.now() };
+    const s = { v: 1, clock: this.market.clock, speed: this.market.speed, watch: this.watch, known: (this._syms || []).map((x) => x.name), account: this.account.serialize(), journal: this.journal.slice(-1000), saved: Date.now() };
     this.session = s;
     kv.set('term.session', s);
   }
