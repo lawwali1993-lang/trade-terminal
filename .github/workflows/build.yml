@@ -1,0 +1,85 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_run:
+    workflows: ['Update market data']
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Tests (MQL5 compiler, MT5 trade rules, replay market, indicators)
+        run: node tests/run-all.mjs
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Signing key
+        env:
+          RL_SIGNING: ${{ secrets.RL_SIGNING }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ks"
+          KS="$RUNNER_TEMP/ks/terminal.jks"
+          if [ -n "$RL_SIGNING" ]; then
+            # secret format: <password>|<base64 of the keystore> (alias "terminal")
+            PW="${RL_SIGNING%%|*}"
+            printf '%s' "${RL_SIGNING#*|}" | tr -d ' \r\n' | base64 -d > "$KS"
+            echo "::add-mask::$PW"
+            echo "using the permanent signing key"
+            echo "KEY_NOTE=موقّع بالمفتاح الثابت ✓ (التحديثات تُثبَّت فوق النسخة السابقة دون فقدان حسابك)." >> "$GITHUB_ENV"
+          else
+            PW="temp$(date +%s)"
+            keytool -genkeypair -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias terminal -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Trade Terminal, O=Ali, C=IQ"
+            echo "::warning::RL_SIGNING secret not set - APK signed with a temporary key (updates will need a reinstall)"
+            echo "KEY_NOTE=⚠️ موقّع بمفتاح مؤقت لأن سر RL_SIGNING غير مضاف بعد — التحديث القادم سيحتاج حذف التطبيق وإعادة تثبيته." >> "$GITHUB_ENV"
+          fi
+          keytool -list -keystore "$KS" -storepass "$PW" | grep -i "SHA-256" || { echo "::error::signing key could not be read (check the RL_SIGNING secret)"; exit 1; }
+          echo "RL_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+          echo "RL_KEYSTORE_PASS=$PW" >> "$GITHUB_ENV"
+      - name: Build release APK
+        env:
+          BUILD_ID: ${{ github.run_number }} (${{ github.sha }})
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/TradeTerminal-v1.0.${{ github.run_number }}.apk
+          ls -la out
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: محطة التداول v1.0.${{ github.run_number }}
+          files: out/*.apk
+          body: 'APK مبني تلقائياً مع البيانات التاريخية المحدثة. حمّل الملف وثبّته على أندرويد. ${{ env.KEY_NOTE }}'
+      - name: Push APK branch
+        run: |
+          cd out
+          git init -q
+          git config user.name "terminal-build-bot"; git config user.email "terminal-build-bot@users.noreply.github.com"
+          git checkout -q -b apk
+          git add *.apk
+          git commit -q -m "APK v1.0.${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk

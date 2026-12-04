@@ -1,0 +1,110 @@
+name: Update market data
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: 'Symbols (comma separated)'
+        default: 'XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,BTCUSD'
+      from:
+        description: 'From month (YYYY-MM)'
+        default: '2025-01'
+  push:
+    branches: [main]
+    paths: ['tools/duka.mjs', 'tools/fetch-month.mjs', 'tools/data-plan.mjs', 'tools/merge-data.mjs', '.github/workflows/data.yml']
+  schedule:
+    - cron: '17 3 * * 1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+env:
+  SYMBOLS: ${{ github.event.inputs.symbols || 'XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,BTCUSD' }}
+  FROM: ${{ github.event.inputs.from || '2025-01' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      items: ${{ steps.p.outputs.items }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm i lzma@2.3.2 --no-save --no-package-lock
+      - id: p
+        run: echo "items=$(node tools/data-plan.mjs "$SYMBOLS" $FROM)" >> "$GITHUB_OUTPUT"
+
+  fetch:
+    needs: plan
+    if: needs.plan.outputs.items != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        item: ${{ fromJSON(needs.plan.outputs.items) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm i lzma@2.3.2 --no-save --no-package-lock
+      - name: Fetch unverified days of the month
+        timeout-minutes: 50
+        run: |
+          SYM="${ITEM%%:*}"; MON="${ITEM#*:}"
+          echo "SYM=$SYM" >> "$GITHUB_ENV"; echo "MON=$MON" >> "$GITHUB_ENV"
+          node tools/fetch-month.mjs "$SYM" "$MON" "chunk/${SYM}_${MON}.btxd"
+        env:
+          ITEM: ${{ matrix.item }}
+      - name: Push chunk branch
+        if: always()
+        run: |
+          [ -f "chunk/${SYM}_${MON}.btxd" ] || { echo "no chunk"; exit 0; }
+          mkdir /tmp/c && cp chunk/* /tmp/c/ && cd /tmp/c
+          git init -q && git checkout -q -b "chunk-${SYM}-${MON}"
+          git config user.name "terminal-data-bot"; git config user.email "terminal-data-bot@users.noreply.github.com"
+          git add . && git commit -q -m "chunk ${SYM} ${MON}"
+          for i in 1 2 3 4 5; do git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD && break || sleep $((i*3)); done
+
+  merge:
+    needs: [plan, fetch]
+    if: always() && needs.plan.outputs.items != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm i lzma@2.3.2 --no-save --no-package-lock
+      - name: Merge every symbol (fetched days replace whole days)
+        run: |
+          for SYM in $(echo "$SYMBOLS" | tr ',' ' '); do
+            rm -rf chunks && mkdir -p chunks
+            for b in $(git ls-remote --heads origin "chunk-${SYM}-*" | awk '{print $2}' | sed 's#refs/heads/##'); do
+              git fetch -q --depth 1 origin "$b:refs/remotes/origin/$b" && git --work-tree=chunks checkout "origin/$b" -- . && echo "got $b"
+            done
+            git reset -q
+            ls chunks | head -50
+            node tools/merge-data.mjs "$SYM" chunks $FROM || echo "::warning::merge failed for $SYM"
+          done
+      - name: Commit data
+        run: |
+          git config user.name "terminal-data-bot"
+          git config user.email "terminal-data-bot@users.noreply.github.com"
+          git add data/*.btxd data/*.json
+          git commit -m "data: update $(date -u +%F)" || { echo "no changes"; exit 0; }
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break || sleep 5; done
+      - name: Delete chunk branches
+        if: always()
+        run: |
+          for b in $(git ls-remote --heads origin "chunk-*" | awk '{print $2}' | sed 's#refs/heads/##'); do git push -q origin --delete "$b" || true; done
