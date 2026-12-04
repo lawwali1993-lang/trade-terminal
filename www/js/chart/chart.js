@@ -5,6 +5,9 @@ import { TOOLS, createDrawing, initPosition, renderDrawing, hitDrawing, moveHand
 import { heikinAshi } from '../data/aggregate.js';
 
 const TIME_H = 26;
+const MT5_FONT = '13px Roboto, -apple-system, sans-serif';
+const MT5_CELL = 29; // MT5 grid cell (px)
+const MT5_EDGE = 6; // gap between the price tags and the screen edge
 const SEP = 6;
 const isNum = (v) => typeof v === 'number' && v === v && isFinite(v);
 
@@ -90,7 +93,7 @@ export class Chart {
     const panes = [old.get('main') || { id: 'main', ratio: 3, auto: true }];
     for (const ind of list) {
       if (ind.paneId && ind.paneId !== 'main' && !panes.some((p) => p.id === ind.paneId)) {
-        panes.push(old.get(ind.paneId) || { id: ind.paneId, ratio: 1, auto: true });
+        panes.push(old.get(ind.paneId) || { id: ind.paneId, ratio: this.opts.mt5 ? 1.55 : 1, auto: true });
       }
     }
     this.panes = panes;
@@ -195,6 +198,41 @@ export class Chart {
       pane.vmin = r[0]; pane.vmax = r[1];
       if (pane.log && pane.vmin <= 0) pane.log = false;
     }
+    if (this.opts.mt5) this.mt5Scales();
+  }
+  /**
+   * MT5: every indicator of a sub-window is drawn on its own vertical scale (RSI 0..100, %R -100..0, Stochastic
+   * 0..100 ... all span the whole window). Indicators without a fixed range use the range of their visible values;
+   * an indicator applied to another indicator's data (MA on RSI) uses the scale of that indicator.
+   */
+  mt5Scales() {
+    for (const pane of this.panes) {
+      if (pane.id === 'main') continue;
+      const inds = this.indicators.filter((x) => x.res && x.visible !== false && x.paneId === pane.id);
+      for (const ind of inds) {
+        if (ind.fixed) { ind._sc = { vmin: ind.fixed[0], vmax: ind.fixed[1], pad: 0 }; continue; }
+        if (ind.scaleOf && ind.scaleOf._sc && ind.scaleOf.visible !== false && inds.includes(ind.scaleOf)) { ind._sc = ind.scaleOf._sc; continue; }
+        let lo = Infinity, hi = -Infinity;
+        const upd = (v) => { if (isNum(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
+        for (const p of ind.res.out.plots) {
+          if (!(p.display & 1) || (ind.hidden && ind.hidden[p.id])) continue;
+          for (let i = this.i0; i <= this.i1; i++) upd(plotVal(ind, p, i));
+          if (p.style === 'histogram' || p.style === 'columns' || p.style === 'area') upd(p.histbase || 0);
+        }
+        for (const cd of ind.res.out.candles) for (let i = this.i0; i <= this.i1; i++) { const ri = i - ind.offset; upd(cd.h[ri]); upd(cd.l[ri]); }
+        if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 1; }
+        if (hi - lo < 1e-9) { const m = Math.abs(lo) * 0.001 || 0.5; lo -= m; hi += m; }
+        ind._sc = { vmin: lo, vmax: hi, pad: Math.max(4, Math.round(pane.h * 0.04)) };
+      }
+      if (inds.length) { pane.vmin = inds[0]._sc.vmin; pane.vmax = inds[0]._sc.vmax; pane.pad = inds[0]._sc.pad; }
+    }
+  }
+  /** the pane as seen by one indicator (its own scale in MT5 mode) */
+  indPane(pane, ind) {
+    if (!this.opts.mt5 || pane.id === 'main' || !ind._sc) return pane;
+    const vp = Object.create(pane);
+    vp.vmin = ind._sc.vmin; vp.vmax = ind._sc.vmax; vp.pad = ind._sc.pad; vp.log = false;
+    return vp;
   }
 
   // ------------------------------------------------------------------ render loop
@@ -211,8 +249,14 @@ export class Chart {
 
   measureAxis() {
     const ctx = this.ctx;
-    ctx.font = '11px -apple-system, Roboto, sans-serif';
+    ctx.font = this.opts.mt5 ? MT5_FONT : '11px -apple-system, Roboto, sans-serif';
     let w = 50;
+    if (this.opts.mt5) {
+      const p = this.panes[0];
+      for (const v of [p.vmin, p.vmax]) if (isNum(v)) w = Math.max(w, ctx.measureText(fmtPrice(v, this.sym.digits)).width + 12);
+      for (const ind of this.indicators) if (ind.res && ind.paneId !== 'main') for (const hl of ind.res.out.hlines) w = Math.max(w, ctx.measureText(fmtPrice(hl.price, this.indDigits(ind))).width + 12);
+      return Math.ceil(w);
+    }
     for (const p of this.panes) {
       const d = this.paneDigits(p);
       for (const v of [p.vmin, p.vmax]) if (isNum(v)) w = Math.max(w, ctx.measureText(this.fmtAxis(p, v, d)).width + 16);
@@ -225,6 +269,7 @@ export class Chart {
     if (ind && ind.res && ind.res.decl && isNum(ind.res.decl.precision)) return ind.res.decl.precision;
     return autoDigits(Math.abs(p.vmax - p.vmin));
   }
+  indDigits(ind) { const d = ind.res && ind.res.decl; return d && isNum(d.precision) ? d.precision : 2; }
   fmtAxis(p, v, d) {
     if (p.id !== 'main') { const ind = this.indicators.find((x) => x.paneId === p.id); if (ind && ind.res && ind.res.decl && ind.res.decl.format === 'volume') return fmtVol(v); }
     return fmtPrice(v, d);
@@ -249,8 +294,8 @@ export class Chart {
     // grid
     const timeTicks = this.timeTicks();
     if (this.opts.grid) {
-      ctx.strokeStyle = th.grid; ctx.lineWidth = 1; if (this.opts.gridDash) ctx.setLineDash([3, 3]); ctx.beginPath();
-      for (const tk of timeTicks) { const x = Math.round(tk.x) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, this.H); }
+      ctx.strokeStyle = th.grid; ctx.lineWidth = 1; if (this.opts.gridDash) ctx.setLineDash(this.opts.mt5 ? [4, 4] : [3, 3]); ctx.beginPath();
+      for (const x0 of this.opts.mt5 ? this._vgrid || [] : timeTicks.map((tk) => tk.x)) { const x = Math.round(x0) + 0.5; if (x > this.W) continue; ctx.moveTo(x, 0); ctx.lineTo(x, this.H); }
       for (const p of this.panes) for (const v of this.priceTicks(p)) { const y = Math.round(this.yOf(p, v)) + 0.5; ctx.moveTo(0, y); ctx.lineTo(this.W, y); }
       ctx.stroke(); ctx.setLineDash([]);
     }
@@ -259,14 +304,17 @@ export class Chart {
       ctx.save();
       ctx.beginPath(); ctx.rect(0, pane.top, this.W, pane.h); ctx.clip();
       const inds = this.indicators.filter((x) => x.res && x.visible !== false && (x.paneId || 'main') === pane.id);
+      const vp = (ind) => this.indPane(pane, ind);
       for (const ind of inds) drawBg(this, ctx, pane, ind);
       if (pane.id === 'main') {
         if (this.opts.showVolume) this.drawVolume(ctx, pane, b);
         for (const ind of inds) drawFills(this, ctx, pane, ind);
         this.drawSeries(ctx, pane, b);
-      } else for (const ind of inds) drawFills(this, ctx, pane, ind);
-      for (const ind of inds) { drawPlots(this, ctx, pane, ind); drawHlines(this, ctx, pane, ind); }
-      for (const ind of inds) { drawObjects(this, ctx, pane, ind, b); drawShapes(this, ctx, pane, ind, b); }
+      } else for (const ind of inds) drawFills(this, ctx, vp(ind), ind);
+      const mtLevels = this.opts.mt5 && pane.id !== 'main';
+      if (mtLevels) for (const ind of inds) this.drawLevels(ctx, vp(ind), ind);
+      for (const ind of inds) { drawPlots(this, ctx, vp(ind), ind); if (!mtLevels) drawHlines(this, ctx, pane, ind); }
+      for (const ind of inds) { drawObjects(this, ctx, vp(ind), ind, b); drawShapes(this, ctx, vp(ind), ind, b); }
       for (const ov of this.overlays) if ((ov.pane || 'main') === pane.id && ov.visible !== false) { try { ov.draw(this, ctx, pane, b); } catch (e) { console.error(e); } }
       if (pane.id === 'main') {
         for (const ind of inds) drawStrategy(this, ctx, pane, ind, b);
@@ -281,7 +329,7 @@ export class Chart {
     // separators
     ctx.fillStyle = th.border;
     for (let k = 1; k < this.panes.length; k++) ctx.fillRect(0, this.panes[k].top - SEP / 2 - 0.5, this.CW, 1);
-    this.drawPriceAxes(ctx, b);
+    if (this.opts.mt5) this.drawPriceAxesMT5(ctx); else this.drawPriceAxes(ctx, b);
     this.drawTimeAxis(ctx, timeTicks);
     this.goLast.classList.toggle('hidden', this.endIdx >= this.n - 1 - 2 || this.n < 2);
   }
@@ -352,6 +400,16 @@ export class Chart {
     const c = this.bars.c[i];
     const y = Math.round(this.yOf(pane, c)) + 0.5;
     ctx.strokeStyle = this.bars.c[i] >= this.bars.o[i] ? this.theme.up : this.theme.down;
+    if (this.opts.mt5) {
+      ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.W, y); ctx.stroke(); ctx.globalAlpha = 1;
+      if (this.trade && this.trade.ask) {
+        const ya = Math.round(this.yOf(pane, this.trade.ask)) + 0.5;
+        ctx.strokeStyle = this.theme.down; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.moveTo(0, ya); ctx.lineTo(this.W, ya); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      return;
+    }
     ctx.lineWidth = 1; dash(ctx, 'dotted', 1.2);
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.W, y); ctx.stroke(); ctx.setLineDash([]);
     if (this.trade && this.trade.ask) {
@@ -419,6 +477,12 @@ export class Chart {
 
   // ------------------------------------------------------------------ axes
   priceTicks(p) {
+    if (this.opts.mt5) {
+      if (p.id !== 'main') return [];
+      const out = [];
+      for (let y = p.top + MT5_CELL / 2 + 2; y < p.top + p.h - 8; y += MT5_CELL) out.push(this.priceOf(p, y));
+      return out;
+    }
     const n = Math.max(2, Math.floor(p.h / 42));
     if (p.log) {
       const out = []; const a = p.vmin, b = p.vmax; const step = niceStep((b - a) / n);
@@ -477,8 +541,87 @@ export class Chart {
       if (!p.auto) { ctx.fillStyle = '#2962ff'; ctx.font = '9px sans-serif'; ctx.fillText('M', x0 + this.axisW - 12, p.top + 10); ctx.font = '11px -apple-system, Roboto, sans-serif'; }
     }
   }
+  /** MT5 levels of a sub-window indicator: dashed lines with their description on the left */
+  drawLevels(ctx, vp, ind) {
+    ctx.font = MT5_FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    for (const h of ind.res.out.hlines) {
+      if (!(h.display & 1) || !isNum(h.price)) continue;
+      const y = Math.round(this.yOf(vp, h.price)) + 0.5;
+      ctx.strokeStyle = css(h.color) || '#d0453a'; ctx.lineWidth = h.lineWidth || 1;
+      ctx.setLineDash(h.style === 'solid' ? [] : h.style === 'dotted' ? [1.5, 2.5] : [5, 4]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.W, y); ctx.stroke(); ctx.setLineDash([]);
+      if (h.title) { ctx.fillStyle = this.theme.text; ctx.fillText(h.title, 4, y - 1); }
+    }
+  }
+  drawPriceAxesMT5(ctx) {
+    const th = this.theme, x0 = this.W;
+    ctx.fillStyle = th.axisBg; ctx.fillRect(x0, 0, this.CW - x0, this.H);
+    ctx.fillStyle = th.border; ctx.fillRect(x0, 0, 1, this.H);
+    ctx.font = MT5_FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const p of this.panes) {
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, p.top - (p.id === 'main' ? 0 : 9), this.CW - x0, p.h + (p.id === 'main' ? 0 : 13)); ctx.clip();
+      ctx.fillStyle = th.text;
+      if (p.id === 'main') {
+        const d = this.sym.digits; p.digits = d;
+        for (const v of this.priceTicks(p)) ctx.fillText(fmtPrice(v, d), x0 + 5, this.yOf(p, v) + 0.5);
+        const tags = [];
+        const c = this.bars.c[this.n - 1];
+        if (this.trade && this.trade.ask) tags.push({ y: this.yOf(p, this.trade.ask), text: fmtPrice(this.trade.ask, d), color: th.down });
+        for (const d2 of this.drawings) if (d2.type === 'hline' && !d2.hidden) tags.push({ y: this.yOf(p, d2.pts[0].p), text: fmtPrice(d2.pts[0].p, d), color: d2.style.color });
+        if (this.trade) for (const L of this.tradeLines(p)) tags.push({ y: L.y, text: fmtPrice(L.price, d), color: L.color });
+        tags.push({ y: this.yOf(p, c), text: fmtPrice(c, d), color: c >= this.bars.o[this.n - 1] ? th.up : th.down, main: true });
+        const bidY = tags[tags.length - 1].y;
+        for (const tg of tags) {
+          if (!isNum(tg.y)) continue;
+          // like MT5 the Ask label slips under the Bid label when they are this close: only its edge shows
+          if (!tg.main && Math.abs(tg.y - bidY) < 19) { ctx.fillStyle = tg.color; ctx.fillRect(x0 + 1, Math.round(tg.y - 9.5), this.CW - x0 - 1 - MT5_EDGE, 19); continue; }
+          const two = tg.main && this.countdown;
+          ctx.fillStyle = tg.color; ctx.fillRect(x0 + 1, Math.round(tg.y - 9.5), this.CW - x0 - 1 - MT5_EDGE, two ? 33 : 19);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(tg.text, x0 + 5, tg.y + 0.5);
+          if (two) ctx.fillText(this.countdown, x0 + 5, tg.y + 15.5);
+        }
+      } else {
+        // MT5 shows the levels of every indicator of the window (each on its own scale) with a small tick
+        let any = false;
+        for (const ind of this.indicators) {
+          if (!ind.res || ind.visible === false || ind.paneId !== p.id) continue;
+          const vp = this.indPane(p, ind), dg = this.indDigits(ind);
+          for (const hl of ind.res.out.hlines) {
+            if (!(hl.display & 1) || !isNum(hl.price)) continue;
+            const y = Math.round(this.yOf(vp, hl.price)) + 0.5;
+            ctx.fillRect(x0, y, 4, 1);
+            ctx.fillText(fmtPrice(hl.price, dg), x0 + 6, y + 0.5);
+            any = true;
+          }
+        }
+        if (!any) {
+          const ind = this.indicators.find((x) => x.res && x.visible !== false && x.paneId === p.id);
+          if (ind) {
+            const vp = this.indPane(p, ind), dg = this.indDigits(ind);
+            for (const v of [vp.vmax, vp.vmin]) { const y = Math.round(this.yOf(vp, v)) + 0.5; ctx.fillRect(x0, y, 4, 1); ctx.fillText(this.fmtAxis(p, v, dg), x0 + 6, Math.max(p.top + 8, Math.min(p.top + p.h - 8, y))); }
+          }
+        }
+      }
+      ctx.restore();
+    }
+  }
   timeTicks() {
     if (!this.n) return [];
+    if (this.opts.mt5) {
+      // MT5: square grid of ~30px cells pinned to bars, a date/time label on every third line
+      const K = Math.max(1, Math.round(MT5_CELL / this.spacing)), L = K * 3;
+      const out = []; this._vgrid = [];
+      const T = this.bars.t, tz = this.opts.tzMin;
+      for (let i = Math.max(0, Math.floor((this.i0 - L) / K) * K); i <= this.i1; i += K) {
+        const x = this.xOf(i);
+        this._vgrid.push(x);
+        if (i % L) continue;
+        const d = new Date(T[i] + tz * 60000);
+        const txt = this.tfMs < 864e5 ? fmtTime(T[i], tz, 'day') + ' ' + fmtTime(T[i], tz, 'hm') : this.tfMs < 2592e6 ? fmtTime(T[i], tz, 'day') + ' ' + d.getUTCFullYear() : fmtTime(T[i], tz, 'month') + ' ' + d.getUTCFullYear();
+        out.push({ x, text: txt, left: true });
+      }
+      return out;
+    }
     const tz = this.opts.tzMin * 60000;
     const minPx = this.opts.mt5Time ? 118 : 80;
     const barsPerLabel = Math.max(1, Math.ceil(minPx / this.spacing));
@@ -527,6 +670,12 @@ export class Chart {
     ctx.fillStyle = th.axisBg; ctx.fillRect(0, y0, this.CW, TIME_H);
     ctx.fillStyle = th.border; ctx.fillRect(0, y0, this.CW, 1);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (this.opts.mt5) {
+      ctx.fillStyle = th.border; ctx.fillRect(0, y0, this.W + 1, 1);
+      ctx.font = MT5_FONT; ctx.fillStyle = th.text; ctx.textAlign = 'left';
+      for (const tk of ticks) if (tk.x - 4 < this.W) ctx.fillText(tk.text, tk.x - 4, y0 + TIME_H / 2 + 1);
+      return;
+    }
     for (const tk of ticks) {
       ctx.font = (tk.bold ? 'bold ' : '') + '11px -apple-system, Roboto, sans-serif';
       ctx.fillStyle = tk.bold ? th.text : th.text2;
@@ -632,7 +781,7 @@ export class Chart {
         const v = plotVal(ind, p, i);
         const ri = i - ind.offset - (p.offset || 0);
         const col = css(p.colors ? p.colors[ri] ?? p.colors0 : p.colors0) || '#888';
-        parts.push(`<i style="color:${col}">${formatIndValue(ind, v, r.pane)}</i>`);
+        parts.push(this.opts.mt5 ? `<i>${formatIndValue(ind, v, r.pane)}</i>` : `<i style="color:${col}">${formatIndValue(ind, v, r.pane)}</i>`);
         if (parts.length >= 8) break;
       }
       r.vals.innerHTML = parts.join(' ');
@@ -729,7 +878,7 @@ export class Chart {
       const p = this.panes[k];
       if (Math.abs(y - (p.top - SEP / 2)) < 10 && x < this.W) { this.drag = { type: 'sep', k, y0: y, r0: this.panes[k - 1].ratio, r1: p.ratio, h0: this.panes[k - 1].h, h1: p.h }; return; }
     }
-    if (x > this.W && y < this.H) {
+    if (x > this.W && y < this.H && !this.opts.mt5) {
       const now = performance.now();
       if (this._lastAxisTap && now - this._lastAxisTap < 320) { pane.auto = true; this._lastAxisTap = 0; this.invalidate(); return; }
       this._lastAxisTap = now;

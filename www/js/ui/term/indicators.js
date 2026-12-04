@@ -120,6 +120,9 @@ export function indicatorSettings(app, cv, spec, inst, isNew, done) {
     }
     if (!inst.meta.inputs.length) body.append(h('div', { class: 'note' }, 'لا توجد مدخلات لهذا المؤشر'));
   } else body.append(h('div', { class: 'note' }, 'هذا المؤشر بلا إعدادات قابلة للتعديل هنا.'));
+  // MT5 "Levels": value + description, colour and style
+  const lv = levelsEditor(spec, inst);
+  body.append(lv.el);
   const title = spec.src === 'builtin' ? (BUILTINS.find((d) => d.kind === spec.kind) || {}).name : (inst && inst.title) || 'المؤشر';
   const s = sheet({
     title, body,
@@ -138,9 +141,48 @@ export function indicatorSettings(app, cv, spec, inst, isNew, done) {
         spec.inputs = spec.inputs || {};
         for (const v of vals) spec.inputs[v.name] = v.type === 'bool' ? v.inp.value === 'true' : v.type === 'string' ? v.inp.value : +v.inp.value;
       }
+      lv.save();
       s.close();
       if (isNew) cv.addIndicator(spec); else { app.saveState(); cv.buildIndicators(); }
       if (done) done();
     } }, isNew ? 'إضافة' : 'تطبيق'), h('button', { class: 'btn', onclick: () => s.close() }, 'إلغاء')],
   });
+}
+
+// ---------------------------------------------------------------- levels (MT5 indicator "Levels" tab)
+export const LV_COLOR = '#d0453a';
+const LV_COLORS = ['#d0453a', '#9e9e9e', '#2f6fe8', '#26a69a', '#f0a500', '#000000'];
+const DEF_LEVELS = { RSI: [30, 70], Stochastic: [20, 80], WPR: [-20, -80], CCI: [-100, 100], MFI: [20, 80], DeMarker: [0.3, 0.7], Momentum: [100] };
+/** default levels of an indicator spec (MT5 defaults for built-ins, the code's levels for custom indicators) */
+export function defaultLevels(spec, inst) {
+  if (spec.src === 'builtin') return (DEF_LEVELS[spec.kind] || []).map((v) => ({ v, d: '' }));
+  const hl = inst && inst.res ? inst.res.out.hlines : [];
+  return hl.map((x) => ({ v: x.price, d: x.title || '' }));
+}
+function levelsEditor(spec, inst) {
+  const rows = h('div', { class: 'col', style: { gap: '6px' } });
+  const list = (spec.levels || defaultLevels(spec, inst)).map((x) => ({ ...x }));
+  let color = spec.lvColor || LV_COLOR, style = spec.lvStyle || 'dashed';
+  const render = () => {
+    rows.innerHTML = '';
+    list.forEach((lv, k) => {
+      const v = h('input', { type: 'text', inputmode: 'decimal', lang: 'en', dir: 'ltr', value: String(lv.v), style: { width: '92px', flex: 'none' }, oninput: (e) => { lv.v = e.target.value; } });
+      const d = h('input', { type: 'text', placeholder: 'الوصف (اختياري)', value: lv.d || '', oninput: (e) => { lv.d = e.target.value; } });
+      rows.append(h('div', { class: 'row lvrow' }, v, d, h('button', { class: 'ib sm', html: ic('trash'), onclick: () => { list.splice(k, 1); render(); } })));
+    });
+    if (!list.length) rows.append(h('div', { class: 'note' }, 'لا توجد مستويات'));
+  };
+  render();
+  const sw = h('div', { class: 'row lvsw' }, LV_COLORS.map((c) => h('button', { class: 'sw' + (c === color ? ' on' : ''), style: { background: c }, onclick: (e) => { color = c; for (const b of sw.children) b.classList.toggle('on', b === e.currentTarget); } })));
+  const st = h('select', { onchange: (e) => { style = e.target.value; } }, [['dashed', 'متقطع - - -'], ['dotted', 'منقط ....'], ['solid', 'متصل ____']].map(([k, n]) => h('option', { value: k, selected: k === style }, n)));
+  const el = h('div', { class: 'lvbox' },
+    h('div', { class: 'lvh' }, h('b', {}, 'المستويات (Levels)'), h('button', { class: 'btn sm', onclick: () => { list.push({ v: list.length ? +list[list.length - 1].v || 0 : 50, d: '' }); render(); } }, '+ مستوى')),
+    rows, h('div', { class: 'row', style: { marginTop: '8px', gap: '10px', alignItems: 'center' } }, sw, st));
+  return {
+    el,
+    save() {
+      spec.levels = list.map((x) => ({ v: +String(x.v).replace(',', '.'), d: (x.d || '').trim() })).filter((x) => isFinite(x.v));
+      spec.lvColor = color; spec.lvStyle = style;
+    },
+  };
 }

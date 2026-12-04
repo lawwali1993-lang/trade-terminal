@@ -11,6 +11,8 @@ export function h(tag, attrs = {}, ...kids) {
     else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
+  // Latin digits in number fields (an Arabic page locale would show ٠,٠١)
+  if (tag === 'input' && attrs.type === 'number' && !attrs.lang) el.setAttribute('lang', 'en');
   for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   return el;
 }

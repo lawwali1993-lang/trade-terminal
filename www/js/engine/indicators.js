@@ -242,7 +242,7 @@ export function createIndicator(kind, p, s, ext) {
     case 'WPR': {
       const [period] = p;
       const w = buf(n);
-      I.bufs = [w]; I.name = `WPR(${period})`; I.window = 'sep'; I.levels = [-20, -80]; I.min = -100; I.max = 0; I.digits = 2;
+      I.bufs = [w]; I.name = `%R(${period})`; I.window = 'sep'; I.levels = [-20, -80]; I.min = -100; I.max = 0; I.digits = 2;
       I.calc = (f, t) => {
         for (let i = f; i <= t; i++) {
           if (i < period - 1) { w[i] = 0; continue; }
@@ -452,7 +452,7 @@ export function createIndicator(kind, p, s, ext) {
     case 'DeMarker': {
       const [period] = p;
       const mx = buf(n), mn = buf(n), smx = buf(n), smn = buf(n), dm = buf(n);
-      I.bufs = [dm]; I.name = `DeMarker(${period})`; I.window = 'sep'; I.levels = [0.3, 0.7]; I.min = 0; I.max = 1;
+      I.bufs = [dm]; I.name = `DeM(${period})`; I.window = 'sep'; I.levels = [0.3, 0.7]; I.min = 0; I.max = 1;
       I.calc = (f, t) => {
         for (let i = f; i <= t; i++) {
           if (i === 0) { mx[0] = mn[0] = 0; } else { const a = H[i] - H[i - 1], b = L[i - 1] - L[i]; mx[i] = a > 0 ? a : 0; mn[i] = b > 0 ? b : 0; }

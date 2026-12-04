@@ -307,3 +307,64 @@ html[data-theme=dark] .symov b { color: #5c9bff; }
 .mtchart .legend-ind { background: transparent; border: 0; padding: 0 0 1px; border-radius: 0; font-size: 12.5px; gap: 3px; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
 .mtchart .legend-ind .lg-name { color: var(--fg); max-width: 190px; }
 .mtchart .legend-ind.open { background: rgba(var(--bg2-rgb), .96); border: 1px solid var(--line2); border-radius: 8px; padding: 2px 6px; }
+/* ================================================= MT5 Android fidelity v2 (measured on the real app) */
+.mtbar { min-height: 54px; gap: 0; padding: calc(2px + var(--safe-t)) 0 2px; border-bottom: 0; }
+.mtbar > .ib, .mtbar > .mt-tf { width: 54px; min-width: 54px; height: 46px; border-radius: 10px; padding: 0; }
+.mtbar .ib svg { width: 22px; height: 22px; }
+.mtbar .ib.color svg { width: 24px; height: 24px; }
+.mtbar > .ib:first-child svg { width: 22px; height: 22px; }
+.mt-tf { font-size: 15px; font-weight: 600; color: #444; letter-spacing: .2px; }
+html[data-theme=dark] .mt-tf { color: #ddd; }
+.rpg { display: flex; align-items: center; gap: 2px; direction: ltr; }
+.rpg .rp { height: 32px; min-width: 32px; padding: 0 5px; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #555; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rpg .rp svg { width: 19px; height: 19px; }
+.rpg .rp.play { color: #4880f7; }
+.rpg .rp.play.on { background: rgba(72,128,247,.12); }
+.rpg .rp:active { background: var(--bg3); }
+/* one-click panel: 28% | 44% | 28%, label at the top-left, price centred (condensed digits) */
+.ocbar { height: 41px; border-bottom: 1px solid #e6e8eb; }
+.ocbar .oc { flex: 0 0 28.4%; position: relative; display: block; padding: 0; background: #4880f7; line-height: 1; }
+.ocbar .oc.d { background: #e0534d; }
+.ocbar .oc small { position: absolute; top: 4px; left: 5px; font-size: 10.5px; font-weight: 400; letter-spacing: .2px; opacity: 1; }
+.ocbar .oc b { display: block; width: 100%; text-align: center; margin: 0; padding-top: 10px; font-family: sans-serif-condensed, 'Roboto Condensed', Roboto, sans-serif; font-weight: 400; font-size: 15.5px; white-space: nowrap; }
+.ocbar .oc b .bg { font-size: 26px; font-weight: 400; line-height: 1; }
+.ocbar .oc b sup { font-size: 12.5px; vertical-align: 11px; }
+.ocbar .oc:last-child { align-items: initial; }
+.oclot { flex: 1 1 auto; justify-content: space-around; padding: 0 6px; }
+.oclot .lotb { width: 40px; color: #222; }
+.oclot .lotb svg { width: 20px; height: 20px; }
+.oclot input { width: 78px; height: 34px; font-size: 17px; font-weight: 400; color: #111; background: transparent !important; border: 0 !important; border-radius: 6px; font-variant-numeric: tabular-nums; }
+html[data-theme=dark] .oclot input, html[data-theme=dark] .oclot .lotb { color: #eee; }
+.oclot input:focus { background: var(--bg3) !important; outline: none; }
+/* symbol label */
+.symov { top: 9px; left: 4px; line-height: 1.32; text-shadow: none; }
+.symov b { font-size: 14px; font-weight: 500; color: #3e62dd; }
+.symov .car { font-size: 9px; color: #3e62dd; margin: 0 4px 0 3px; vertical-align: 1px; }
+.symov .tf, .symov .desc { font-size: 14px; color: #111; }
+html[data-theme=dark] .symov .tf, html[data-theme=dark] .symov .desc { color: #e6e6e6; }
+.symov .clk { font-size: 11.5px; color: #8a8f98; font-variant-numeric: tabular-nums; margin-top: 1px; display: inline-block; padding: 1px 0; }
+.mtchart .legend-pane[data-pane=main] { margin-top: 66px; }
+/* legends: one black line per window, clipped at the price scale */
+.mtchart .legend-pane { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 0 7px; left: 4px; right: auto; }
+.mtchart .legend-ind { font-size: 13px; text-shadow: none; background: transparent !important; padding: 0; gap: 4px; }
+.mtchart .legend-ind .lg-name { color: #111; font-weight: 400; max-width: none; }
+.mtchart .legend-ind .lg-vals i { color: #111 !important; font-style: normal; }
+html[data-theme=dark] .mtchart .legend-ind .lg-name, html[data-theme=dark] .mtchart .legend-ind .lg-vals i { color: #e6e6e6 !important; }
+/* tab bar: dark icons and labels, blue active tab, grey profit pill */
+html[data-theme=light] #tabbar { background: #ffffff; border-top: 1px solid #ececec; }
+html[data-theme=light] #tabbar button { color: #3c3c3c; }
+html[data-theme=light] #tabbar button svg { color: #4a4a4a; }
+#tabbar button.on, #tabbar button.on svg { color: #3e6fe0 !important; }
+#tabbar button { font-size: 12.5px; }
+#tabbar button em { font-size: 12.5px; }
+#tabbar button em.pill { padding: 2px 11px; border-radius: 12px; font-size: 13px; font-weight: 600; background: #ececec; color: #555; }
+#tabbar button em.pill.pos { color: #555; } #tabbar button em.pill.neg { color: #d9433d; }
+html[data-theme=dark] #tabbar button em.pill { background: #2a2d33; color: #ccc; }
+/* levels editor */
+.lvbox { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.lvh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.lvrow { gap: 6px; align-items: center; }
+.lvrow input { min-width: 0; flex: 1; }
+.lvsw { gap: 6px; }
+.lvsw .sw { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 2px #fff; }
+.lvsw .sw.on { border-color: var(--fg); }

@@ -27,6 +27,8 @@ export class ReplayStrip {
     this.playBtn.classList.toggle('on', M.playing);
     this.spdBtn.textContent = speedLabel(M.speed);
     this.frame(0, true);
+    const cv = this.app.tabs && this.app.tabs.c;
+    if (cv && cv.replayUi) cv.replayUi(0);
   }
   frame(ts, force) {
     if (!force && ts - (this._t || 0) < 150) return;

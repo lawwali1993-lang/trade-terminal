@@ -198,6 +198,8 @@ class App {
     if (this.tab !== 'm') this.unread = (this.unread || 0) + 1;
   }
   /** Trade tab shows the floating profit like MT5; Messages shows unread count */
+  /** symbol as shown to the user: cent accounts get the broker's "c" suffix (XAUUSDc) */
+  symLabel(sym) { return this.account && this.account.ccy === 'USC' ? sym + 'c' : sym; }
   updateTabBadges() {
     const b = this.tabBtns && this.tabBtns.t;
     if (!b || !this.account) return;
@@ -392,7 +394,7 @@ class App {
     for (const [k, v] of Object.entries(this.tabs)) v.el.classList.toggle('hidden', k !== tab);
     for (const [k, b] of Object.entries(this.tabBtns)) b.classList.toggle('on', k === tab);
     this.tabs[tab].show();
-    this.strip.el.classList.toggle('hidden', tab === 'm');
+    this.strip.el.classList.toggle('hidden', tab === 'm' || tab === 'c');
     this.saveState();
   }
   openPage(p) {

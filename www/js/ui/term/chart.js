@@ -11,13 +11,15 @@ import { compileFile } from '../../core/compile.js';
 import { LiveBuiltin, LiveCustom, LiveDerived } from '../../term/live-ind.js';
 import { ACT, OT, RC_AR } from '../../term/account.js';
 import { priceHTML, money, vol, p2 } from '../../term/fmt.js';
-import { IndicatorsPage, indicatorSettings, isPriceInd } from './indicators.js';
+import { IndicatorsPage, indicatorSettings, isPriceInd, LV_COLOR } from './indicators.js';
+import { speedLabel } from './strip.js';
+import { tstr, DAYS_AR } from '../../term/fmt.js';
 import { MT_SVG as SVG } from './mticons.js';
 
 export const TFS = [1, 5, 15, 30, 16385, 16388, 16408, 32769, 49153];
 const THEME = {
-  light: { name: 'light', bg: '#ffffff', bg2: '#f3f5f8', grid: 'rgba(196,202,212,0.9)', text: '#1b1f26', text2: '#5c6470', axisBg: '#ffffff', border: '#c9ced6', up: '#26a69a', down: '#ef5350', wickUp: '#26a69a', wickDown: '#ef5350', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#7d8591', crossLabel: '#2b3442', line: '#1f6fe5', selection: '#1f6fe5', pineBg: '#ffffffff', pineFg: '#1b1f26ff' },
-  dark: { name: 'dark', bg: '#000000', bg2: '#121212', grid: 'rgba(70,76,88,0.7)', text: '#d6dae2', text2: '#8a93a3', axisBg: '#000000', border: '#2a2f38', up: '#26a69a', down: '#ef5350', wickUp: '#26a69a', wickDown: '#ef5350', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#8a94a8', crossLabel: '#2a3446', line: '#4c8dff', selection: '#4c8dff', pineBg: '#000000ff', pineFg: '#d6dae2ff' },
+  light: { name: 'light', bg: '#ffffff', bg2: '#f3f5f8', grid: 'rgba(206,210,216,0.95)', text: '#111111', text2: '#5c6470', axisBg: '#ffffff', border: '#d2d5da', up: '#52a39a', down: '#e0534d', wickUp: '#52a39a', wickDown: '#e0534d', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#7d8591', crossLabel: '#2b3442', line: '#1f6fe5', selection: '#1f6fe5', pineBg: '#ffffffff', pineFg: '#1b1f26ff' },
+  dark: { name: 'dark', bg: '#000000', bg2: '#121212', grid: 'rgba(70,76,88,0.7)', text: '#e4e6ea', text2: '#8a93a3', axisBg: '#000000', border: '#2a2f38', up: '#52a39a', down: '#e0534d', wickUp: '#52a39a', wickDown: '#e0534d', volUp: 'rgba(38,166,154,0.4)', volDown: 'rgba(239,83,80,0.4)', cross: '#8a94a8', crossLabel: '#2a3446', line: '#4c8dff', selection: '#4c8dff', pineBg: '#000000ff', pineFg: '#d6dae2ff' },
 };
 
 let uidc = 1;
@@ -33,8 +35,11 @@ export class TChartView {
     this.crossBtn = btn(SVG.cross, 'مؤشر التقاطع', () => this.toggleCross());
     this.tfBtn = h('button', { class: 'mt-tf', onclick: () => this.pickTf() });
     // RTL toolbar like MT5 Arabic: menu at the right, then crosshair, indicators, timeframe, objects, trade
+    this.rpPlay = h('button', { class: 'rp play', title: 'تشغيل / إيقاف', onclick: () => app.strip.toggle() });
+    this.rpSpd = h('button', { class: 'rp spd', title: 'السرعة', onclick: () => app.strip.pickSpeed() });
+    this.rpStep = h('button', { class: 'rp', title: 'شمعة للأمام', html: ic('next'), onclick: () => app.strip.step() });
     this.el.append(h('header', { class: 'mtbar' },
-      btn(SVG.menu, 'القائمة', () => app.openDrawer()), h('div', { class: 'spacer' }),
+      btn(SVG.menu, 'القائمة', () => app.openDrawer()), h('div', { class: 'spacer' }), h('div', { class: 'rpg' }, this.rpPlay, this.rpSpd, this.rpStep), h('div', { class: 'spacer' }),
       this.crossBtn, btn(SVG.ind, 'المؤشرات', () => this.openIndicators()), this.tfBtn,
       btn(SVG.objects, 'الكائنات', () => this.objectsMenu(), 'color'), btn(SVG.trade, 'أمر جديد', () => app.openOrder({ symbol: this.C.symbol }), 'color')));
     this.oneClick = this.buildOneClick();
@@ -44,7 +49,8 @@ export class TChartView {
     this.msg = h('div', { class: 'chart-msg hidden' });
     this.drawPop = h('div', { id: 'drawPop', class: 'floatbar hidden' });
     this.symName = h('b'); this.symTf = h('span', { class: 'tf' }); this.symDesc = h('div', { class: 'desc' });
-    this.symOv = h('div', { class: 'symov', onclick: () => this.pickSymbol() }, h('div', {}, this.symName, h('span', { class: 'car' }, '▾'), this.symTf), this.symDesc);
+    this.clockEl = h('div', { class: 'clk', onclick: (e) => { e.stopPropagation(); app.strip.timeSheet(); } });
+    this.symOv = h('div', { class: 'symov', onclick: () => this.pickSymbol() }, h('div', {}, this.symName, h('span', { class: 'car' }, '▾'), this.symTf), this.symDesc, this.clockEl);
     const box = h('div', { class: 'cbox' }, this.chartEl, this.symOv, this.drawPop, this.msg, this.busy);
     this.el.append(h('div', { class: 'cwrap' }, box));
     this.chart = new Chart(this.chartEl, {
@@ -57,7 +63,7 @@ export class TChartView {
       onLongPress: (p) => this.chartLongPress(p),
     });
     this.chart.followMode = true; this.chart.follow = true;
-    this.chart.opts.mt5Time = true; this.chart.opts.gridDash = true;
+    this.chart.opts.mt5Time = true; this.chart.opts.gridDash = true; this.chart.opts.mt5 = true;
     this.history = tradesOverlay();
     this.history.showLines = true;
     this.indObjs = objectsOverlay();
@@ -100,7 +106,7 @@ export class TChartView {
       for (let i = 0; i < s.n; i++) this.tms[i] = s.t[i] * 1000;
       const spec = feed.spec;
       this.chart.setSymbol({ name: sym, digits: spec.digits, point: spec.point, contractSize: spec.contract }, (TF_MINUTES[this.C.tf] || 1) * 60000, tfShort(this.C.tf));
-      this.symName.textContent = sym; this.symTf.textContent = tfShort(this.C.tf); this.symDesc.textContent = spec.description;
+      this.symName.textContent = A.symLabel(sym); this.symTf.textContent = tfShort(this.C.tf); this.symDesc.textContent = spec.description;
       this.renderTf();
       this.loaded = true; this.loadedSym = sym; this.loadedTf = this.C.tf;
       this.pushBars(false);
@@ -126,7 +132,19 @@ export class TChartView {
     this.chart.setBars(this.bars, keep, true);
   }
   showMsg(t) { this.msg.textContent = t || ''; this.msg.classList.toggle('hidden', !t); }
+  /** replay controls in the toolbar and the server clock under the symbol name */
+  replayUi(ts) {
+    const M = this.app.market;
+    if (this._rpPlaying !== M.playing) { this._rpPlaying = M.playing; this.rpPlay.innerHTML = ic(M.playing ? 'pause' : 'play'); this.rpPlay.classList.toggle('on', M.playing); }
+    if (this._rpSpeed !== M.speed) { this._rpSpeed = M.speed; this.rpSpd.textContent = speedLabel(M.speed); }
+    if (ts - (this._rpClk || 0) < 200 && ts) return;
+    this._rpClk = ts;
+    const sec = Math.floor(M.clock / 1000);
+    const t = tstr(sec) + '  ' + DAYS_AR[new Date(sec * 1000).getUTCDay()];
+    if (t !== this._rpTxt) { this._rpTxt = t; this.clockEl.textContent = t; }
+  }
   frame(dirty, ts, force) {
+    this.replayUi(ts || performance.now());
     if (!this.loaded || !this.feed) return;
     const A = this.app, sym = this.C.symbol;
     if (dirty.has(sym) || force) {
@@ -135,7 +153,7 @@ export class TChartView {
         if (!ind.live) continue;
         try {
           if (ind.live instanceof LiveBuiltin || ind.live instanceof LiveDerived) ind.live.update();
-          else if (ind.live.update(force)) { ind.res = ind.live.res; ind.offset = ind.live.offset; ind.title = ind.live.title; this.indObjs.set(this.inds.flatMap((x) => (x.live && x.live.objects) || [])); this._legend = true; }
+          else if (ind.live.update(force)) { ind.res = ind.live.res; this.applyLevels(ind); ind.offset = ind.live.offset; ind.title = ind.live.title; this.indObjs.set(this.inds.flatMap((x) => (x.live && x.live.objects) || [])); this._legend = true; }
         } catch (e) { console.error(e); ind.error = { msg: e.message }; ind.live = null; }
       }
       if (this._legend) { this._legend = false; this.chart.setIndicators(this.inds); }
@@ -222,7 +240,7 @@ export class TChartView {
   buildOneClick() {
     this.ocSell = h('button', { class: 'oc', onclick: () => this.quick(OT.SELL) }, h('small', {}, 'SELL'), h('b'));
     this.ocBuy = h('button', { class: 'oc', onclick: () => this.quick(OT.BUY) }, h('small', {}, 'BUY'), h('b'));
-    this.ocLot = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', min: '0.01', value: (+this.C.lot || 0.01).toFixed(2), onchange: (e) => this.setLot(+e.target.value) });
+    this.ocLot = h('input', { type: 'text', inputmode: 'decimal', lang: 'en', dir: 'ltr', value: (+this.C.lot || 0.01).toFixed(2), onfocus: (e) => e.target.select(), onchange: (e) => this.setLot(+String(e.target.value).replace(',', '.')) });
     const stepBtn = (svg, d) => h('button', { class: 'lotb', html: svg, onclick: () => this.setLot((+this.C.lot || 0.01) + d) });
     return h('div', { class: 'ocbar' + (this.C.oneClick ? '' : ' hidden') }, this.ocSell, h('div', { class: 'oclot' }, stepBtn(SVG.dn, -0.01), this.ocLot, stepBtn(SVG.up, 0.01)), this.ocBuy);
   }
@@ -325,7 +343,8 @@ export class TChartView {
             if (!par.live || !(par.live instanceof LiveBuiltin || par.live instanceof LiveDerived)) throw new Error('التطبيق على بيانات مؤشر يتطلب مؤشراً مدمجاً قبله في النافذة');
             L = new LiveDerived(def, spec.params, s, par.live);
             L.update();
-            inst.title = `${L.title} (${par.title})`;
+            inst.title = L.title;
+            inst.scaleOf = par;
           } else {
             L = new LiveBuiltin(def, spec.params, s);
             L.update();
@@ -334,6 +353,9 @@ export class TChartView {
           inst.live = L; inst.res = L.res;
           inst.paneId = this.winOf(spec, L.window);
           if (inst.paneId === 'main') inst.scale = 'none';
+          const I = L instanceof LiveDerived ? L.child.I : L.I;
+          if (Number.isFinite(I.min) && Number.isFinite(I.max) && I.max > I.min) { inst.fixed = [I.min, I.max]; inst.scaleOf = null; }
+          this.applyLevels(inst);
         } else {
           const f = A.files.find((x) => x.id === spec.fileId);
           if (!f) throw new Error('الملف محذوف من المكتبة');
@@ -349,6 +371,7 @@ export class TChartView {
           inst.live = L; inst.res = L.res; inst.offset = L.offset; inst.title = L.title;
           inst.paneId = this.winOf(spec, L.window);
           if (inst.paneId === 'main') inst.scale = 'none';
+          this.applyLevels(inst);
         }
       } catch (e) {
         console.error(e);
@@ -366,6 +389,13 @@ export class TChartView {
     // order: an indicator calculated on another one must update after it (array order already guarantees it)
     this.indObjs.set(this.inds.flatMap((x) => (x.live && x.live.objects) || []));
     this.chart.setIndicators(this.inds);
+  }
+  /** MT5 levels: user levels (value + description) or the defaults, drawn dashed in the level colour */
+  applyLevels(inst) {
+    const spec = inst.spec, res = inst.res;
+    if (!res) return;
+    const base = spec.levels ? spec.levels : res.out.hlines.map((x) => ({ v: x.price, d: x.title || '' }));
+    res.out.hlines = base.filter((x) => Number.isFinite(+x.v)).map((x, k) => ({ id: 'lv' + k, price: +x.v, title: x.d || '', color: spec.lvColor || LV_COLOR, style: spec.lvStyle || 'dashed', lineWidth: 1, display: 1 }));
   }
   legendAction(act, ind) {
     if (act === 'toggle') { ind.spec.visible = ind.visible === false; ind.visible = ind.spec.visible; this.app.saveState(); this.chart.setIndicators(this.inds); }

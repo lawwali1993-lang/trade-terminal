@@ -100,7 +100,7 @@ export class TradeView {
       const cur = h('span'), pl = h('span', { class: 'pl' }), swap = h('b');
       const isOpen = this.open.has(key);
       const el = h('div', { class: 'pos' + (isOpen ? ' open' : '') },
-        h('div', { class: 'r1' }, h('span', { class: 'nm' }, p.symbol + ', ', h('i', { class: typeCls(p.type) }, TYPE_EN[p.type] + ' ' + vol(p.volume))), pl),
+        h('div', { class: 'r1' }, h('span', { class: 'nm' }, A.symLabel(p.symbol) + ', ', h('i', { class: typeCls(p.type) }, TYPE_EN[p.type] + ' ' + vol(p.volume))), pl),
         h('div', { class: 'r2' }, h('span', {}, fp(p.priceOpen, d) + ' → '), cur, h('span', { class: 'sp' })),
         isOpen ? h('div', { class: 'det' },
           h('div', { class: 'grid' },
@@ -127,7 +127,7 @@ export class TradeView {
       const cur = h('span');
       const isOpen = this.open.has(key);
       const el = h('div', { class: 'pos' + (isOpen ? ' open' : '') },
-        h('div', { class: 'r1' }, h('span', { class: 'nm' }, oo.symbol + ', ', h('i', { class: typeCls(oo.type) }, TYPE_EN[oo.type] + ' ' + vol(oo.volumeCurrent))), h('span', { class: 'pl', style: { fontSize: '12.5px', color: 'var(--fg3)', fontWeight: 500 } }, 'placed')),
+        h('div', { class: 'r1' }, h('span', { class: 'nm' }, A.symLabel(oo.symbol) + ', ', h('i', { class: typeCls(oo.type) }, TYPE_EN[oo.type] + ' ' + vol(oo.volumeCurrent))), h('span', { class: 'pl', style: { fontSize: '12.5px', color: 'var(--fg3)', fontWeight: 500 } }, 'placed')),
         h('div', { class: 'r2' }, h('span', {}, 'at ' + fp(oo.priceOpen, d) + (oo.priceStopLimit ? ' (' + fp(oo.priceStopLimit, d) + ')' : '') + ' → '), cur, h('span', { class: 'sp' })),
         isOpen ? h('div', { class: 'det' },
           h('div', { class: 'grid' },

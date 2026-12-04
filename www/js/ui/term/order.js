@@ -58,7 +58,7 @@ export class OrderPage {
     this.result = null;
     const ref = (buy) => { const q = this.feed && this.feed.q; return q ? (buy ? q.ask : q.bid) : 0; };
     const symRow = h('div', { class: 'osym', onclick: () => (this.mode === 'new' ? this.pickSymbol() : null) },
-      h('div', { style: { flex: 1 } }, h('b', {}, this.symbol), h('span', {}, spec.description)), this.mode === 'new' ? h('span', { html: ic('chev'), style: { transform: 'rotate(-90deg)', color: 'var(--fg3)' } }) : null);
+      h('div', { style: { flex: 1 } }, h('b', {}, A.symLabel(this.symbol)), h('span', {}, spec.description)), this.mode === 'new' ? h('span', { html: ic('chev'), style: { transform: 'rotate(-90deg)', color: 'var(--fg3)' } }) : null);
     this.body.append(symRow);
     this.big = h('div', { class: 'bigq' }, h('div', { class: 'sell' }, h('div', { class: 'px' }), h('small', { class: 'dim' }, 'Bid')), h('div', { class: 'buy' }, h('div', { class: 'px' }), h('small', { class: 'dim' }, 'Ask')));
     this.canvas = h('canvas');

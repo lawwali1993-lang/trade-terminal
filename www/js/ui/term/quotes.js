@@ -34,7 +34,7 @@ export class QuotesView {
       if (this.editing) {
         const spec = A.spec(sym);
         this.body.append(h('div', { class: 'qrow edit' },
-          h('div', { class: 'qs' }, h('b', {}, sym), h('span', {}, spec.description)),
+          h('div', { class: 'qs' }, h('b', {}, A.symLabel(sym)), h('span', {}, spec.description)),
           h('div', { class: 'ed-btns' },
             h('button', { class: 'ib sm', html: ic('arrowup'), onclick: () => this.move(idx, -1) }),
             h('button', { class: 'ib sm', html: ic('arrowdn'), onclick: () => this.move(idx, 1) }),
@@ -47,7 +47,7 @@ export class QuotesView {
       const lb = h('div', { class: 'lh' }), la = h('div', { class: 'lh' });
       const qb = h('div', { class: 'qp flat' }, bid, adv ? lb : null);
       const qa = h('div', { class: 'qp flat' }, ask, adv ? la : null);
-      const row = h('div', { class: 'qrow' + (adv ? ' adv' : ''), onclick: () => this.rowMenu(sym) }, h('div', { class: 'qs' }, adv ? chg : null, h('b', {}, sym), sub), qb, qa);
+      const row = h('div', { class: 'qrow' + (adv ? ' adv' : ''), onclick: () => this.rowMenu(sym) }, h('div', { class: 'qs' }, adv ? chg : null, h('b', {}, A.symLabel(sym)), sub), qb, qa);
       this.rows.set(sym, { row, sub, chg, bid, ask, lb, la, qb, qa, last: '' });
       this.body.append(row);
       this.update(sym, true);
