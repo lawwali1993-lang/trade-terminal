@@ -1,10 +1,10 @@
 {
   "symbol": "USTEC",
   "description": "US Tech 100 Index (Nasdaq)",
-  "count": 666636,
+  "count": 673071,
   "from": "2025-01-01T23:00:00.000Z",
-  "to": "2026-12-14T18:59:00.000Z",
-  "gzBytes": 5036236,
-  "verifiedDays": 610,
-  "updated": "2026-12-14T19:40:20.808Z"
+  "to": "2026-12-21T09:59:00.000Z",
+  "gzBytes": 5087677,
+  "verifiedDays": 616,
+  "updated": "2026-12-21T10:54:51.161Z"
 }
