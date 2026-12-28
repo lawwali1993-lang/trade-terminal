@@ -1,10 +1,10 @@
 {
   "symbol": "USDJPY",
   "description": "U.S. Dollar / Japanese Yen",
-  "count": 732489,
+  "count": 738625,
   "from": "2025-01-01T22:04:00.000Z",
-  "to": "2026-12-21T09:59:00.000Z",
-  "gzBytes": 3445085,
-  "verifiedDays": 616,
-  "updated": "2026-12-21T10:54:56.199Z"
+  "to": "2026-12-28T09:59:00.000Z",
+  "gzBytes": 3472259,
+  "verifiedDays": 622,
+  "updated": "2026-12-28T11:42:11.196Z"
 }

@@ -1,10 +1,10 @@
 {
   "symbol": "BTCUSD",
   "description": "Bitcoin / U.S. Dollar",
-  "count": 883255,
+  "count": 893155,
   "from": "2025-01-01T14:05:00.000Z",
-  "to": "2026-12-21T09:59:00.000Z",
-  "gzBytes": 6269931,
-  "verifiedDays": 615,
-  "updated": "2026-12-21T10:54:52.432Z"
+  "to": "2026-12-28T10:59:00.000Z",
+  "gzBytes": 6338835,
+  "verifiedDays": 622,
+  "updated": "2026-12-28T11:42:07.870Z"
 }

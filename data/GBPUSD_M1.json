@@ -1,10 +1,10 @@
 {
   "symbol": "GBPUSD",
   "description": "British Pound / U.S. Dollar",
-  "count": 731608,
+  "count": 737603,
   "from": "2025-01-01T22:01:00.000Z",
-  "to": "2026-12-21T09:59:00.000Z",
-  "gzBytes": 3533776,
-  "verifiedDays": 616,
-  "updated": "2026-12-21T10:54:54.992Z"
+  "to": "2026-12-28T10:59:00.000Z",
+  "gzBytes": 3562819,
+  "verifiedDays": 622,
+  "updated": "2026-12-28T11:42:10.190Z"
 }

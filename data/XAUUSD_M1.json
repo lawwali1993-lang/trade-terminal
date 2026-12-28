@@ -1,10 +1,10 @@
 {
   "symbol": "XAUUSD",
   "description": "Gold Spot / U.S. Dollar",
-  "count": 698454,
+  "count": 703838,
   "from": "2025-01-01T23:00:00.000Z",
-  "to": "2026-12-21T09:59:00.000Z",
-  "gzBytes": 5392412,
-  "verifiedDays": 616,
-  "updated": "2026-12-21T10:54:48.510Z"
+  "to": "2026-12-28T07:59:00.000Z",
+  "gzBytes": 5434655,
+  "verifiedDays": 622,
+  "updated": "2026-12-28T11:42:04.587Z"
 }
